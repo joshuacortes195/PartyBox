@@ -10,7 +10,7 @@ const line = '#3a2618'
 
 export default function RuleArt({ art, word, className = '' }: Props) {
   // background tint per kind of picture
-  const bg = art === 'no-word' || art === 'no-name' ? '#dfe7d6' : art === 'custom' || art === 'blank' ? '#e7dcc6' : '#f3d9a4'
+  const bg = art === 'no-word' || art === 'no-name' ? '#dfe7d6' : art === 'no-face' || art === 'no-point' || art === 'no-arms' ? '#f3d4c8' : art === 'custom' || art === 'blank' ? '#e7dcc6' : '#f3d9a4'
   return (
     <svg viewBox="0 0 96 80" className={`shrink-0 rounded-[10px] ${className}`} style={{ background: bg }} role="img" aria-label={label(art, word)}>
       {picture(art, word)}
@@ -26,7 +26,11 @@ function label(art: ArtKey, word?: string) {
     case 'no-word': return `The word ${word ?? ''} being crossed out`
     case 'stand': return 'A person standing up'
     case 'raise-hand': return 'A hand being raised'
-    case 'no-touch': return `No ${word ?? 'touching'}`
+    case 'no-face': return 'A hand reaching for a face, crossed out'
+    case 'no-point': return 'A pointing finger, crossed out'
+    case 'no-arms': return 'Crossed arms, crossed out'
+    case 'clap': return 'Two hands clapping'
+    case 'phone-tap': return 'A left hand tapping a phone'
     case 'one-hand': return 'One hand on the table'
     case 'blank': return 'A blank card with a pencil'
     default: return 'A custom rule'
@@ -48,6 +52,14 @@ const Person = ({ color }: { color: string }) => (
   <g>
     <circle cx="48" cy="26" r="10" fill={color} />
     <rect x="37" y="38" width="22" height="26" rx="8" fill={color} />
+  </g>
+)
+
+// the red no sign that shakes over things you can't do
+const NoSign = () => (
+  <g className="art-shake">
+    <circle cx="48" cy="40" r="30" fill="none" stroke="#9c2f22" strokeWidth="5" />
+    <path d="M27 19 L69 61" stroke="#9c2f22" strokeWidth="5" />
   </g>
 )
 
@@ -101,15 +113,38 @@ function picture(art: ArtKey, word?: string) {
         </>
       )
 
-    // a hand with a no sign shaking over it
-    case 'no-touch':
+    // a hand creeping up to a face, with a no sign shaking over it
+    case 'no-face':
       return (
         <>
-          <Hand x={48} y={50} />
-          <g className="art-shake">
-            <circle cx="48" cy="40" r="28" fill="none" stroke="#9c2f22" strokeWidth="5" />
-            <path d="M28 20 L68 60" stroke="#9c2f22" strokeWidth="5" />
+          <circle cx="48" cy="38" r="22" fill={skin} stroke={line} strokeWidth="2.5" />
+          <circle cx="40" cy="34" r="2.5" fill={line} /><circle cx="56" cy="34" r="2.5" fill={line} />
+          <path d="M41 46 q7 5 14 0" fill="none" stroke={line} strokeWidth="2.5" strokeLinecap="round" />
+          <g className="art-press"><rect x="64" y="40" width="20" height="12" rx="6" fill={skin} stroke={line} strokeWidth="2.5" /></g>
+          <NoSign />
+        </>
+      )
+
+    // a pointing finger, crossed out
+    case 'no-point':
+      return (
+        <>
+          <g className="art-press">
+            <rect x="22" y="38" width="30" height="22" rx="8" fill={skin} stroke={line} strokeWidth="2.5" />
+            <rect x="46" y="40" width="30" height="8" rx="4" fill={skin} stroke={line} strokeWidth="2.5" />
           </g>
+          <NoSign />
+        </>
+      )
+
+    // two arms folded over each other, crossed out
+    case 'no-arms':
+      return (
+        <>
+          <rect x="34" y="14" width="28" height="52" rx="10" fill="#2f4a33" />
+          <rect x="20" y="36" width="56" height="10" rx="5" fill={skin} stroke={line} strokeWidth="2.5" transform="rotate(12 48 41)" />
+          <rect x="20" y="36" width="56" height="10" rx="5" fill={skin} stroke={line} strokeWidth="2.5" transform="rotate(-12 48 41)" />
+          <NoSign />
         </>
       )
 
@@ -119,6 +154,28 @@ function picture(art: ArtKey, word?: string) {
         <>
           <rect x="6" y="62" width="84" height="12" rx="3" fill="#8a5a32" />
           <g className="art-press"><Hand x={48} y={54} /></g>
+        </>
+      )
+
+    // two hands coming together with little clap lines
+    case 'clap':
+      return (
+        <>
+          <g className="art-burst"><path d="M48 14 v8 M30 20 l5 6 M66 20 l-5 6" stroke="#9c2f22" strokeWidth="4" strokeLinecap="round" /></g>
+          <g className="art-shake"><rect x="28" y="30" width="16" height="36" rx="8" fill={skin} stroke={line} strokeWidth="2.5" transform="rotate(14 36 48)" /><rect x="52" y="30" width="16" height="36" rx="8" fill={skin} stroke={line} strokeWidth="2.5" transform="rotate(-14 60 48)" /></g>
+        </>
+      )
+
+    // a phone with a hand tapping it, an L on the hand for left
+    case 'phone-tap':
+      return (
+        <>
+          <rect x="44" y="10" width="34" height="60" rx="6" fill={line} />
+          <rect x="48" y="16" width="26" height="40" rx="3" fill="#e0a43a" />
+          <g className="art-press">
+            <rect x="14" y="42" width="34" height="14" rx="7" fill={skin} stroke={line} strokeWidth="2.5" />
+            <text x="24" y="53" fontFamily="Nunito, sans-serif" fontWeight="800" fontSize="11" fill={line}>L</text>
+          </g>
         </>
       )
 

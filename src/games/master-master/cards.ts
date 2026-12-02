@@ -53,7 +53,7 @@ export const PENALTY_TEXT: Record<PenaltyKind, { title: string; text: string }> 
 }
 
 // which little animated picture a rule gets on the table
-export type ArtKey = 'slap' | 'no-name' | 'no-word' | 'stand' | 'raise-hand' | 'no-touch' | 'one-hand' | 'blank' | 'custom'
+export type ArtKey = 'slap' | 'clap' | 'no-name' | 'no-word' | 'stand' | 'raise-hand' | 'no-face' | 'no-point' | 'no-arms' | 'one-hand' | 'phone-tap' | 'blank' | 'custom'
 
 export interface RuleDef {
   key: string
@@ -67,11 +67,11 @@ export interface RuleDef {
 export const STANDARD_RULES: RuleDef[] = [
   { key: 'slap-before-draw', text: 'Slap the table before drawing a card.', art: 'slap' },
   { key: 'no-first-names', text: 'You cannot refer to anyone by their first name.', art: 'no-name' },
-  { key: 'no-pointing', text: 'You cannot point with your fingers.', art: 'no-touch', word: 'point' },
+  { key: 'no-pointing', text: 'You cannot point with your fingers.', art: 'no-point' },
   { key: 'no-yes-no', text: 'You cannot say "yes" or "no".', art: 'no-word', word: 'yes / no' },
   { key: 'stand-on-turn', text: 'You must stand up when it is your turn.', art: 'stand' },
-  { key: 'no-crossed-arms', text: 'You cannot cross your arms.', art: 'no-touch', word: 'arms' },
-  { key: 'no-face', text: 'You cannot touch your face.', art: 'no-touch', word: 'face' },
+  { key: 'no-crossed-arms', text: 'You cannot cross your arms.', art: 'no-arms' },
+  { key: 'no-face', text: 'You cannot touch your face.', art: 'no-face' },
   { key: 'no-card-word', text: 'You cannot say the word "card".', art: 'no-word', word: 'card' },
   { key: 'no-i-me', text: 'You cannot say "I" or "me".', art: 'no-word', word: 'I / me' },
   { key: 'raise-hand', text: 'You must raise your hand before speaking.', art: 'raise-hand' },
@@ -80,9 +80,9 @@ export const STANDARD_RULES: RuleDef[] = [
   { key: 'no-swearing', text: 'You cannot swear.', art: 'no-word', word: '#@!' },
   { key: 'no-phone-word', text: 'You cannot say the word "phone".', art: 'no-word', word: 'phone' },
   { key: 'no-what', text: 'You cannot say "what".', art: 'no-word', word: 'what' },
-  { key: 'left-hand-draw', text: 'You must tap Draw with your left hand.', art: 'one-hand' },
+  { key: 'left-hand-draw', text: 'You must tap Draw with your left hand.', art: 'phone-tap' },
   { key: 'no-laughing', text: 'You cannot laugh.', art: 'no-word', word: 'ha ha' },
-  { key: 'clap-before-turn', text: 'You must clap once before your turn.', art: 'slap' },
+  { key: 'clap-before-turn', text: 'You must clap once before your turn.', art: 'clap' },
 ]
 
 // two blank rules are in the deck, whoever draws them writes the rule
