@@ -7,6 +7,7 @@ import { currentPlayer, playerById, ruleText } from '../engine'
 import type { GameState, RuleCard } from '../engine'
 import RuleArt from './RuleArt'
 import RulesContent from './RulesContent'
+import { useSoundOn, useSoundOnChange } from '../../../lib/sound'
 
 interface Props {
   game: GameState
@@ -63,6 +64,15 @@ function RuleSlot({ n, rule, dealing }: { n: number; rule: RuleCard; dealing: bo
 export default function Table({ game, code, canUndo, onUndo, onPlayAgain, onSetup }: Props) {
   const [rulesOpen, setRulesOpen] = useState(false)
   const [ending, setEnding] = useState(false)
+  const [soundOn, setSoundOn] = useSoundOn()
+
+  // sounds for everything that happens at the table
+  useSoundOnChange(game.drawn?.card.id, 'draw')
+  useSoundOnChange(game.lastPenalty?.seq, game.lastPenalty?.kind ?? null)
+  useSoundOnChange(game.lastPass?.seq, 'lucky')
+  useSoundOnChange(game.lastSwap?.seq, 'flip')
+  useSoundOnChange(game.lastOut?.seq, game.winners ? null : 'out')
+  useSoundOnChange(game.winners?.join(), 'win')
   const turn = currentPlayer(game)
   const penaltyFlash = useFlash(game.lastPenalty?.seq)
   const outFlash = useFlash(game.lastOut?.seq, 3500)
@@ -95,6 +105,7 @@ export default function Table({ game, code, canUndo, onUndo, onPlayAgain, onSetu
           {game.mode === 'fewest' && <span className="font-extrabold text-straw">· Fewest penalties</span>}
         </div>
         <div className="flex gap-2.5">
+          <button type="button" onClick={() => setSoundOn(!soundOn)} aria-pressed={soundOn} className="rounded-full border-2 border-[#8a6a4a] px-5 py-2.5 font-extrabold">{soundOn ? 'Sound on' : 'Sound off'}</button>
           <button type="button" onClick={onUndo} disabled={!canUndo} className="rounded-full border-2 border-[#8a6a4a] px-5 py-2.5 font-extrabold">Undo</button>
           <button type="button" onClick={() => setRulesOpen(true)} className="rounded-full border-2 border-[#8a6a4a] px-5 py-2.5 font-extrabold">Rules</button>
           {/* ending a game asks first, a stray click shouldn't wipe a whole game */}

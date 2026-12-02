@@ -10,6 +10,7 @@ import type { Snapshot } from '../room'
 import { useCustomRules } from '../settings'
 import RuleArt from './RuleArt'
 import RulesContent from './RulesContent'
+import { useSoundOnChange } from '../../../lib/sound'
 
 interface Props { me: string; code: string; snap: Snapshot | null; act: (a: Action) => void }
 
@@ -105,10 +106,12 @@ function Hud({ game, me, code, act }: { game: GameState; me: Player; code: strin
   const callers = others.filter((p) => p.masters.some((m) => m.card.key === 'master-master'))
   const myPersonal = game.personal?.playerId === me.id ? game.personal.rule : null
 
-  // buzz the phone when it becomes your turn
+  // buzz and ding when it becomes your turn, and a flip sound when your card turns over
   useEffect(() => {
     if (myTurn && !myCard) navigator.vibrate?.(80)
   }, [myTurn, myCard])
+  useSoundOnChange(myTurn ? 'mine' : null, 'turn')
+  useSoundOnChange(cardDef ? myCard?.id : null, 'flip')
 
   // a short pop up for news about you: a bummer you drew, or someone handing you their lucky day
   const lp = game.lastPenalty
