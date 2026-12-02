@@ -56,6 +56,20 @@ describe('actions', () => {
     expect(next.history).toHaveLength(1)
   })
 
+  it('a resent action with the same id only counts once', () => {
+    let h = playing()
+    const penalty = { t: 'act' as const, from: 'b', action: { type: 'penalty', playerId: 'b' }, aid: 'x1' }
+    h = applyMsg(h, penalty)
+    h = applyMsg(h, penalty)
+    h = applyMsg(h, penalty)
+    expect(h.game!.penaltyPile).toHaveLength(20)
+    expect(h.history).toHaveLength(1)
+    expect(h.acks?.b).toEqual(['x1'])
+    // a new id is a new penalty
+    h = applyMsg(h, { ...penalty, aid: 'x2' })
+    expect(h.game!.penaltyPile).toHaveLength(19)
+  })
+
   it('moves that do nothing are not added to undo', () => {
     const h = playing()
     expect(applyMsg(h, { t: 'act', from: 'b', action: { type: 'draw', playerId: 'b' } })).toBe(h)

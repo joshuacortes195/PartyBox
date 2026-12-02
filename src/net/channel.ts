@@ -6,7 +6,7 @@ import { getSupabase, hasBackend } from './supabase'
 // every message that goes over the room
 export type Msg =
   | { t: 'hello'; from: string; name: string; key?: JsonWebKey }
-  | { t: 'act'; from: string; action: unknown }
+  | { t: 'act'; from: string; action: unknown; aid?: string }
   | { t: 'state'; snapshot: unknown }
   | { t: 'ping' }
 

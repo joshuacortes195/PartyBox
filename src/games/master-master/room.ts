@@ -21,6 +21,8 @@ export interface Snapshot {
   rev: number
   lobby: LobbyPlayer[]
   game: GameState | null
+  // the last few action ids the host got from each phone, so phones stop resending them
+  acks?: Record<string, string[]>
   // the host's public key, so phones can unlock their own card
   hostKey?: JsonWebKey
   // the drawn card, locked so only the drawer's phone can read it
@@ -35,11 +37,14 @@ export interface HostData {
   lastConfig: Omit<GameConfig, 'seed'> | null
   // each phone's public key, by player id
   keys?: Record<string, JsonWebKey>
+  // recent action ids per phone, so a resent action only counts once
+  acks?: Record<string, string[]>
 }
 
 const HOST_KEY = 'pb:mm:host'
 const MAX_PLAYERS = 12
 const UNDO_DEPTH = 30
+const ACK_DEPTH = 20
 
 // stands in for the real card in the copy everyone gets
 const HIDDEN = 'hidden'
@@ -66,9 +71,13 @@ export function applyMsg(h: HostData, m: Msg): HostData {
     const action = m.action as Action
     // a phone can only act as itself
     if (!action || typeof action !== 'object' || action.playerId !== m.from) return h
+    // phones resend until they see their id come back, so a repeat is ignored
+    const seen = h.acks?.[m.from] ?? []
+    if (m.aid && seen.includes(m.aid)) return h
+    const acks = m.aid ? { ...h.acks, [m.from]: [...seen, m.aid].slice(-ACK_DEPTH) } : h.acks
     const next = reduce(h.game, action)
-    if (next === h.game) return h
-    return { ...h, game: next, history: [...h.history, h.game].slice(-UNDO_DEPTH) }
+    if (next === h.game) return m.aid ? { ...h, acks } : h
+    return { ...h, acks, game: next, history: [...h.history, h.game].slice(-UNDO_DEPTH) }
   }
   return h
 }
@@ -81,7 +90,7 @@ export function publicGame(game: GameState): GameState {
 
 // builds what goes over the room, locking the drawn card for the drawer when we can
 async function buildSnapshot(h: HostData, run: string, rev: number, hostPair: KeyPair | null): Promise<Snapshot> {
-  const base = { gameId: 'master-master' as const, code: h.code, run, rev, lobby: h.lobby, hostKey: hostPair?.pub }
+  const base = { gameId: 'master-master' as const, code: h.code, run, rev, lobby: h.lobby, acks: h.acks, hostKey: hostPair?.pub }
   const drawn = h.game?.drawn
   const phoneKey = drawn ? h.keys?.[drawn.playerId] : undefined
   // ponytail: a phone with no key (plain http wifi address) gets its card in the open, everyone is on https once deployed
@@ -189,6 +198,8 @@ export function usePhoneRoom(code: string, name: string | null) {
   const gotState = useRef(false)
   const last = useRef({ run: '', rev: -1 })
   const pair = useRef<Promise<KeyPair | null> | null>(null)
+  // actions sent but not confirmed by the table yet, resent until they are
+  const pending = useRef(new Map<string, { action: Action; at: number }>())
   // when we last heard from the table, the host re-sends every 4 seconds so 10 quiet seconds means it's gone
   const lastHeard = useRef(0)
   const [lost, setLost] = useState(false)
@@ -220,6 +231,8 @@ export function usePhoneRoom(code: string, name: string | null) {
       // a newer state may have landed while we were unlocking
       if (stale(s)) return
       last.current = { run: s.run, rev: s.rev }
+      // anything the table has confirmed stops being resent
+      for (const aid of s.acks?.[me] ?? []) pending.current.delete(aid)
       setSnap({ ...s, game })
     }
 
@@ -244,13 +257,26 @@ export function usePhoneRoom(code: string, name: string | null) {
         hello()
       }
     }, 2500)
+    // resend unconfirmed actions every second and a half, giving up after 20 seconds
+    const retry = setInterval(() => {
+      const now = Date.now()
+      for (const [aid, p] of pending.current) {
+        if (now - p.at > 20000) pending.current.delete(aid)
+        else chan.current?.send({ t: 'act', from: me, action: p.action, aid })
+      }
+    }, 1500)
     return () => {
       clearInterval(id)
+      clearInterval(retry)
       ch.close()
     }
   }, [code, name, me])
 
-  const act = useCallback((action: Action) => chan.current?.send({ t: 'act', from: me, action }), [me])
+  const act = useCallback((action: Action) => {
+    const aid = newId()
+    pending.current.set(aid, { action, at: Date.now() })
+    chan.current?.send({ t: 'act', from: me, action, aid })
+  }, [me])
 
   return { me, snap, act, lost }
 }
