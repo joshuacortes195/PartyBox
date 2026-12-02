@@ -20,6 +20,10 @@ The first game is **Master Master**: draw a card on your turn (only you see it),
 - Every standard Master Rule has its own small animated picture
 - Custom rules you can add, edit, switch on/off and delete, mixed into the rules deck
 - Undo on the table screen, refresh safe host and phones, rules page reachable mid game
+- Drawn cards are encrypted per phone (ECDH key exchange + AES-GCM), so only the drawer's phone can read its card even though every phone gets the same broadcast
+- Host controls on the scoreboard to skip a stuck turn or remove a player, an End game button, and a reconnecting banner on phones when the table drops
+- Sound effects made with Web Audio (no audio files) and a sound toggle
+- The table scales up on big TVs so it reads from across the room
 - Optional magic link accounts that sync custom rules, hosting settings and saved games
 
 ## Running it
@@ -42,14 +46,14 @@ VITE_SUPABASE_URL=https://your-project.supabase.co
 VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 ```
 
-Rooms use Supabase Realtime broadcast and need no tables. For accounts, paste `supabase/migrations/0001_accounts.sql` into the Supabase SQL editor and run it, then set the Site URL and redirect URLs under Authentication > URL Configuration. Set `VITE_ROOMS=local` to force tab rooms even with keys set.
+Rooms use Supabase Realtime broadcast and need no tables. The `vercel.json` rewrite sends every route to the app so links like `/play/482913` work once deployed. For accounts, paste `supabase/migrations/0001_accounts.sql` into the Supabase SQL editor and run it, then set the Site URL and redirect URLs under Authentication > URL Configuration. Set `VITE_ROOMS=local` to force tab rooms even with keys set.
 
 ## Scripts
 
 | Command | What it does |
 |---|---|
 | `npm run dev` | dev server |
-| `npm test` | engine unit tests plus a 600 game bot playtest |
+| `npm test` | engine and room unit tests plus a 600 game bot playtest |
 | `npm run typecheck` | TypeScript check |
 | `npm run lint` | oxlint |
 | `npm run build` | production build |
@@ -64,10 +68,12 @@ src/
     engine.ts                   pure rules engine, (state, action) => state
     engine.test.ts              unit tests for every rule
     playtest.test.ts            bots play 600 full games and check the game never breaks
-    room.ts                     host and phone room hooks
+    room.ts                     host and phone room hooks, card locking
+    room.test.ts                who can act, what phones see, the card lock
     settings.ts                 custom rules and hosting defaults
     ui/                         table, phone, setup, rules, settings screens
-  net/                          room channel, supabase client, auth, cloud sync
+  net/                          room channel, supabase client (loaded on demand), card encryption, auth, cloud sync
+  lib/                          storage helpers and sound effects
   pages/                        PartyBox home, join and account pages
 supabase/migrations/            tables and row level security for accounts
 ```
