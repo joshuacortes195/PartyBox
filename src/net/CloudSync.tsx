@@ -6,7 +6,7 @@ import { load, save, STORE_EVENT } from '../lib/storage'
 import { CUSTOM_KEY, DEFAULTS, DEFAULTS_KEY } from '../games/master-master/settings'
 import type { CustomRuleEntry, HostDefaults } from '../games/master-master/settings'
 import { useSession } from './auth'
-import { supabase } from './supabase'
+import { getSupabase } from './supabase'
 
 const GAME = 'master-master'
 const HOST_KEY = 'pb:mm:host'
@@ -19,6 +19,7 @@ const fromRow = (r: RuleRow): CustomRuleEntry => ({ id: r.id, title: r.title, te
 
 // pushes the whole custom rules list and removes ones deleted on this device
 async function pushRules() {
+  const supabase = await getSupabase()
   if (!supabase) return
   const local = load<CustomRuleEntry[]>(CUSTOM_KEY, [])
   if (local.length) {
@@ -31,6 +32,7 @@ async function pushRules() {
 }
 
 async function pushDefaults() {
+  const supabase = await getSupabase()
   if (!supabase) return
   const { error } = await supabase.from('presets').upsert({ game_id: GAME, settings: load(DEFAULTS_KEY, DEFAULTS), updated_at: new Date().toISOString() })
   if (error) console.warn('preset sync failed', error.message)
@@ -38,6 +40,7 @@ async function pushDefaults() {
 
 // saves the running game so the host can come back to it from their account
 async function pushGame() {
+  const supabase = await getSupabase()
   if (!supabase) return
   const host = load<{ code: string; game: unknown } | null>(HOST_KEY, null)
   if (!host?.game) return
@@ -47,6 +50,7 @@ async function pushGame() {
 
 // on sign in, merge what's in the account with what's on this device
 async function pull() {
+  const supabase = await getSupabase()
   if (!supabase) return
   const [rules, preset] = await Promise.all([
     supabase.from('custom_rules').select('id,title,body,is_on,from_game').eq('game_id', GAME),

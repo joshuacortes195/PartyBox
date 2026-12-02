@@ -4,34 +4,63 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { openChannel } from '../../net/channel'
 import type { Channel, Msg } from '../../net/channel'
+import { canEncrypt, loadKeyPair, seal, sharedKey, unseal } from '../../net/crypto'
+import type { KeyPair, Sealed } from '../../net/crypto'
 import { load, newId, save } from '../../lib/storage'
 import { createGame, reduce } from './engine'
-import type { Action, GameConfig, GameState } from './engine'
+import type { Action, GameConfig, GameState, MainCard } from './engine'
 
 export interface LobbyPlayer { id: string; name: string }
 
 // what the center screen sends to every phone
-export interface Snapshot { gameId: 'master-master'; code: string; lobby: LobbyPlayer[]; game: GameState | null }
+export interface Snapshot {
+  gameId: 'master-master'
+  code: string
+  // which host tab sent it (changes when the host reloads) and its running count, so phones drop stale ones
+  run: string
+  rev: number
+  lobby: LobbyPlayer[]
+  game: GameState | null
+  // the host's public key, so phones can unlock their own card
+  hostKey?: JsonWebKey
+  // the drawn card, locked so only the drawer's phone can read it
+  secret?: { playerId: string; box: Sealed }
+}
 
-interface HostData { code: string; lobby: LobbyPlayer[]; game: GameState | null; history: GameState[]; lastConfig: Omit<GameConfig, 'seed'> | null }
+export interface HostData {
+  code: string
+  lobby: LobbyPlayer[]
+  game: GameState | null
+  history: GameState[]
+  lastConfig: Omit<GameConfig, 'seed'> | null
+  // each phone's public key, by player id
+  keys?: Record<string, JsonWebKey>
+}
 
 const HOST_KEY = 'pb:mm:host'
 const MAX_PLAYERS = 12
 const UNDO_DEPTH = 30
 
+// stands in for the real card in the copy everyone gets
+const HIDDEN = 'hidden'
+export const isHidden = (c: MainCard) => c.key === HIDDEN
+
 // cleans up a name someone typed on their phone
 const cleanName = (name: string) => name.replace(/\s+/g, ' ').trim().slice(0, 16) || 'Player'
 
 // applies one message from a phone to the host's data
-function applyMsg(h: HostData, m: Msg): HostData {
+export function applyMsg(h: HostData, m: Msg): HostData {
   if (m.t === 'hello') {
+    // remember the phone's key whenever it says hello, even mid game after a refresh
+    let next = h
+    if (m.key && JSON.stringify(h.keys?.[m.from]) !== JSON.stringify(m.key)) next = { ...h, keys: { ...h.keys, [m.from]: m.key } }
     // during setup, new phones take a seat and returning ones can rename
-    if (h.game) return h
+    if (next.game) return next
     const name = cleanName(m.name)
-    const seated = h.lobby.find((p) => p.id === m.from)
-    if (seated) return { ...h, lobby: h.lobby.map((p) => (p.id === m.from ? { ...p, name } : p)) }
-    if (h.lobby.length >= MAX_PLAYERS) return h
-    return { ...h, lobby: [...h.lobby, { id: m.from, name }] }
+    const seated = next.lobby.find((p) => p.id === m.from)
+    if (seated) return seated.name === name ? next : { ...next, lobby: next.lobby.map((p) => (p.id === m.from ? { ...p, name } : p)) }
+    if (next.lobby.length >= MAX_PLAYERS) return next
+    return { ...next, lobby: [...next.lobby, { id: m.from, name }] }
   }
   if (m.t === 'act' && h.game) {
     const action = m.action as Action
@@ -44,6 +73,27 @@ function applyMsg(h: HostData, m: Msg): HostData {
   return h
 }
 
+// the copy of the game everyone receives, with the drawn card swapped for a placeholder
+export function publicGame(game: GameState): GameState {
+  if (!game.drawn) return game
+  return { ...game, drawn: { ...game.drawn, card: { id: `${HIDDEN}-${game.seq}`, key: HIDDEN } } }
+}
+
+// builds what goes over the room, locking the drawn card for the drawer when we can
+async function buildSnapshot(h: HostData, run: string, rev: number, hostPair: KeyPair | null): Promise<Snapshot> {
+  const base = { gameId: 'master-master' as const, code: h.code, run, rev, lobby: h.lobby, hostKey: hostPair?.pub }
+  const drawn = h.game?.drawn
+  const phoneKey = drawn ? h.keys?.[drawn.playerId] : undefined
+  // ponytail: a phone with no key (plain http wifi address) gets its card in the open, everyone is on https once deployed
+  if (!h.game || !drawn || !hostPair || !phoneKey) return { ...base, game: h.game }
+  try {
+    const box = await seal(await sharedKey(hostPair, phoneKey), drawn.card)
+    return { ...base, game: publicGame(h.game), secret: { playerId: drawn.playerId, box } }
+  } catch {
+    return { ...base, game: h.game }
+  }
+}
+
 // the center screen's side of the room
 export function useHostRoom(code: string) {
   const [data, setData] = useState<HostData>(() => {
@@ -52,13 +102,17 @@ export function useHostRoom(code: string) {
     return saved && saved.code === code ? saved : { code, lobby: [], game: null, history: [], lastConfig: null }
   })
   const chan = useRef<Channel | null>(null)
+  const pair = useRef<Promise<KeyPair | null>>(loadKeyPair('pb:mm:hostkey', localStorage))
+  const rev = useRef(0)
+  const [run] = useState(newId)
+  const [tick, setTick] = useState(0)
 
   // open the room once, phones talk to us through it
   useEffect(() => {
     const ch = openChannel(code, (m) => {
       if (m.t === 'hello' || m.t === 'act') setData((h) => applyMsg(h, m))
       // a phone that says hello always gets the latest state back, even if nothing changed
-      if (m.t === 'hello') queueMicrotask(() => setData((h) => ({ ...h })))
+      if (m.t === 'hello') setTick((t) => t + 1)
     })
     chan.current = ch
     return () => ch.close()
@@ -67,13 +121,21 @@ export function useHostRoom(code: string) {
   // every change is saved and sent to the phones
   useEffect(() => {
     save(HOST_KEY, data)
-    const snapshot: Snapshot = { gameId: 'master-master', code: data.code, lobby: data.lobby, game: data.game }
-    chan.current?.send({ t: 'state', snapshot })
   }, [data])
+  useEffect(() => {
+    const myRev = ++rev.current
+    let live = true
+    pair.current.then((hp) => buildSnapshot(data, run, myRev, hp)).then((snapshot) => {
+      if (live) chan.current?.send({ t: 'state', snapshot })
+    })
+    return () => {
+      live = false
+    }
+  }, [data, tick, run])
 
   // resend every few seconds in case a phone missed a message
   useEffect(() => {
-    const id = setInterval(() => setData((h) => ({ ...h })), 4000)
+    const id = setInterval(() => setTick((t) => t + 1), 4000)
     return () => clearInterval(id)
   }, [])
 
@@ -114,17 +176,45 @@ export function usePhoneRoom(code: string, name: string | null) {
   const [snap, setSnap] = useState<Snapshot | null>(null)
   const chan = useRef<Channel | null>(null)
   const gotState = useRef(false)
+  const last = useRef({ run: '', rev: -1 })
+  const pair = useRef<Promise<KeyPair | null> | null>(null)
 
   useEffect(() => {
     if (!name) return
     gotState.current = false
-    const hello = () => chan.current?.send({ t: 'hello', from: me, name })
+    // a key pair per tab, made once
+    pair.current ??= canEncrypt() ? loadKeyPair('pb:mm:phonekey', sessionStorage) : Promise.resolve(null)
+    const hello = () => void pair.current!.then((kp) => chan.current?.send({ t: 'hello', from: me, name, key: kp?.pub }))
+
+    // unlocks this phone's card when it's the one that drew
+    const stale = (s: Snapshot) => s.run === last.current.run && s.rev < last.current.rev
+    const receive = async (s: Snapshot) => {
+      if (stale(s)) return
+      let game = s.game
+      if (game && s.secret?.playerId === me && s.hostKey && game.drawn) {
+        try {
+          const kp = await pair.current!
+          if (kp) {
+            const card = await unseal<MainCard>(await sharedKey(kp, s.hostKey), s.secret.box)
+            game = { ...game, drawn: { ...game.drawn, card } }
+          }
+        } catch {
+          // key changed (new host tab or new phone key), say hello again so the host gets the right one
+          hello()
+        }
+      }
+      // a newer state may have landed while we were unlocking
+      if (stale(s)) return
+      last.current = { run: s.run, rev: s.rev }
+      setSnap({ ...s, game })
+    }
+
     const ch = openChannel(
       code,
       (m) => {
         if (m.t === 'state') {
           gotState.current = true
-          setSnap(m.snapshot as Snapshot)
+          void receive(m.snapshot as Snapshot)
         }
       },
       hello,

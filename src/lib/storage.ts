@@ -40,7 +40,8 @@ export function useStored<T>(key: string, fallback: T, store: Storage = localSto
 }
 
 // short random id for players, rules and tabs
-export const newId = () => crypto.randomUUID().slice(0, 8)
+// getRandomValues works on plain http too, unlike randomUUID, so phones on a wifi address don't crash
+export const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => b.toString(16).padStart(2, '0')).join('')
 
 // 6 digit room code
 export const newRoomCode = () => String(Math.floor(100000 + Math.random() * 900000))

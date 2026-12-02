@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { prettyCode, save } from '../lib/storage'
 import { sendMagicLink, signOut, useSession } from '../net/auth'
-import { supabase } from '../net/supabase'
+import { getSupabase, hasBackend } from '../net/supabase'
 
 interface SavedGame {
   code: string
@@ -23,7 +23,7 @@ const Shell = ({ children }: { children: React.ReactNode }) => (
 )
 
 export default function Account() {
-  const session = useSession()
+  const session = useSession(true)
   const [email, setEmail] = useState('')
   const [sent, setSent] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -32,15 +32,15 @@ export default function Account() {
 
   // load this account's saved games once signed in
   useEffect(() => {
-    if (!session || !supabase) return
-    supabase.from('saved_games').select('code,updated_at,state').eq('game_id', 'master-master').order('updated_at', { ascending: false }).limit(20)
+    if (!session) return
+    getSupabase()?.then((sb) => sb.from('saved_games').select('code,updated_at,state').eq('game_id', 'master-master').order('updated_at', { ascending: false }).limit(20)
       .then(({ data, error: err }) => {
         if (err) setError('Saved games are not set up yet.')
         else setGames(data as SavedGame[])
-      })
+      }))
   }, [session])
 
-  if (!supabase) return <Shell><h1 className="m-0 font-display text-5xl font-extrabold">Accounts are off</h1><p className="m-0 text-fog">This copy of PartyBox runs without a backend, so settings stay on this device.</p></Shell>
+  if (!hasBackend) return <Shell><h1 className="m-0 font-display text-5xl font-extrabold">Accounts are off</h1><p className="m-0 text-fog">This copy of PartyBox runs without a backend, so settings stay on this device.</p></Shell>
 
   // signed out: ask for an email
   if (!session) {
@@ -77,7 +77,7 @@ export default function Account() {
   }
 
   const remove = async (code: string) => {
-    await supabase!.from('saved_games').delete().eq('code', code)
+    await (await getSupabase())?.from('saved_games').delete().eq('code', code)
     setGames((gs) => gs?.filter((g) => g.code !== code) ?? null)
   }
 

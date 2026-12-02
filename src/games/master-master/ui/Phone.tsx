@@ -96,7 +96,9 @@ function Hud({ game, me, code, act }: { game: GameState; me: Player; code: strin
   const turn = currentPlayer(game)
   const myTurn = turn.id === me.id && !game.winners
   const myCard = game.drawn?.playerId === me.id ? game.drawn.card : null
-  const cardDef = myCard ? CARD_BY_KEY[myCard.key] : null
+  // the card is still locked for a moment after drawing, or for good if this phone's key was lost
+  const cardDef = myCard ? CARD_BY_KEY[myCard.key] ?? null : null
+  const unlocking = !!myCard && !cardDef
   const choice = choiceFor(game, me.id)
   const others = game.players.filter((p) => !p.out && p.id !== me.id)
   // anyone else holding master master could have called it on you
@@ -196,7 +198,9 @@ function Hud({ game, me, code, act }: { game: GameState; me: Player; code: strin
       </div>
 
       {/* the private card after drawing, or the draw button */}
-      {myCard && cardDef ? (
+      {unlocking ? (
+        <div className="flex h-[150px] shrink-0 items-center justify-center rounded-[20px] border-8 border-paper bg-cream font-serif text-2xl font-extrabold text-ink">Turning your card over<span className="anim-dots">...</span></div>
+      ) : myCard && cardDef ? (
         <article className={`anim-flip flex flex-col gap-3 rounded-[22px] border-[10px] border-paper p-5 shadow-[0_18px_36px_rgba(0,0,0,0.45)] ${KIND_STYLE[cardDef.kind]}`}>
           <div className="flex items-center justify-between">
             <span className="rounded-full bg-paper px-3 py-1.5 text-xs font-extrabold tracking-[0.14em] text-ink">{cardDef.kind.toUpperCase()}</span>
