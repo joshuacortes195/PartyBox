@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { MAIN_CARDS, STANDARD_RULES } from './cards'
-import { alive, buildMainDeck, buildPenaltyDeck, buildRuleDeck, createGame, reduce } from './engine'
+import { alive, buildMainDeck, buildPenaltyDeck, buildRuleDeck, createGame, hostRemove, hostSkip, reduce } from './engine'
 import type { Action, GameConfig, GameState, MainCard } from './engine'
 
 // five players, elimination at 7, fixed seed so every run is the same
@@ -257,5 +257,22 @@ describe('winning', () => {
     for (let i = 0; i < 12; i++) s = reduce(s, { type: 'penalty', playerId: 'sam' })
     expect(s.players[1].penalties).toBe(12)
     expect(alive(s)).toHaveLength(5)
+  })
+})
+
+describe('host controls', () => {
+  it('skip moves the turn on and throws away a drawn card', () => {
+    let s = run(stack(createGame(cfg()), 'sky-high'), { type: 'draw', playerId: 'riley' })
+    s = hostSkip(s)
+    expect(s.drawn).toBeNull()
+    expect(s.discard.map((c) => c.key)).toContain('sky-high')
+    expect(s.players[s.turn].id).toBe('sam')
+  })
+
+  it('remove takes a player out and can end the game', () => {
+    let s = createGame(cfg({ players: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }], firstPlayerId: 'a' }))
+    s = hostRemove(s, 'a')
+    expect(s.players[0].out).toBe(true)
+    expect(s.winners?.sort()).toEqual(['b', 'c'])
   })
 })

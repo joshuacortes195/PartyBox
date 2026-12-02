@@ -350,3 +350,21 @@ export function reduce(s: GameState, a: Action): GameState {
 
 // what a rule card reads right now, blanks show what was written
 export const ruleText = (r: RuleCard) => (r.blank ? r.written ?? 'Blank rule, being written...' : r.text)
+
+// ---------- host only moves, done from the table screen, never sent by phones ----------
+
+// skips whoever's turn it is (phone died, they wandered off), their drawn card goes to the discard
+export function hostSkip(s: GameState): GameState {
+  if (s.winners) return s
+  let next: GameState = { ...s, seq: s.seq + 1 }
+  if (next.drawn) next = { ...next, discard: [...next.discard, next.drawn.card], drawn: null }
+  if (next.mode === 'fewest' && next.drawPile.length === 0 && !s.drawn) return { ...next, winners: fewestWinners(next) }
+  return advance(next)
+}
+
+// takes someone out of the game for good, same as being eliminated
+export function hostRemove(s: GameState, id: string): GameState {
+  const p = playerById(s, id)
+  if (s.winners || !p || p.out) return s
+  return eliminate(s, id)
+}

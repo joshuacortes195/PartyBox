@@ -7,7 +7,7 @@ import type { Channel, Msg } from '../../net/channel'
 import { canEncrypt, loadKeyPair, seal, sharedKey, unseal } from '../../net/crypto'
 import type { KeyPair, Sealed } from '../../net/crypto'
 import { load, newId, save } from '../../lib/storage'
-import { createGame, reduce } from './engine'
+import { createGame, hostRemove, hostSkip, reduce } from './engine'
 import type { Action, GameConfig, GameState, MainCard } from './engine'
 
 export interface LobbyPlayer { id: string; name: string }
@@ -155,9 +155,20 @@ export function useHostRoom(code: string) {
     setData((h) => (h.history.length ? { ...h, game: h.history[h.history.length - 1], history: h.history.slice(0, -1) } : h))
   }, [])
 
+  // table controls for a player who left or whose phone died
+  const hostMove = useCallback((fn: (g: GameState) => GameState) => {
+    setData((h) => {
+      if (!h.game) return h
+      const next = fn(h.game)
+      return next === h.game ? h : { ...h, game: next, history: [...h.history, h.game].slice(-UNDO_DEPTH) }
+    })
+  }, [])
+  const skip = useCallback(() => hostMove(hostSkip), [hostMove])
+  const remove = useCallback((id: string) => hostMove((g) => hostRemove(g, id)), [hostMove])
+
   const kick = useCallback((id: string) => setData((h) => ({ ...h, lobby: h.lobby.filter((p) => p.id !== id) })), [])
 
-  return { ...data, canUndo: data.history.length > 0, start, playAgain, toSetup, undo, kick }
+  return { ...data, canUndo: data.history.length > 0, start, playAgain, toSetup, undo, kick, skip, remove }
 }
 
 // this tab's player id, kept per tab so several tabs on one computer can each be a player

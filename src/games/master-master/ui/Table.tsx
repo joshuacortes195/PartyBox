@@ -16,6 +16,8 @@ interface Props {
   onUndo: () => void
   onPlayAgain: () => void
   onSetup: () => void
+  onSkip: () => void
+  onRemove: (id: string) => void
 }
 
 // Thumb Master shows as Thumb on the scoreboard, Master Master stays whole
@@ -61,9 +63,12 @@ function RuleSlot({ n, rule, dealing }: { n: number; rule: RuleCard; dealing: bo
   )
 }
 
-export default function Table({ game, code, canUndo, onUndo, onPlayAgain, onSetup }: Props) {
+export default function Table({ game, code, canUndo, onUndo, onPlayAgain, onSetup, onSkip, onRemove }: Props) {
   const [rulesOpen, setRulesOpen] = useState(false)
   const [ending, setEnding] = useState(false)
+  // the scoreboard row that has its skip / remove menu open
+  const [menuFor, setMenuFor] = useState<string | null>(null)
+  const [confirmRemove, setConfirmRemove] = useState(false)
   const [soundOn, setSoundOn] = useSoundOn()
 
   // sounds for everything that happens at the table
@@ -158,13 +163,14 @@ export default function Table({ game, code, canUndo, onUndo, onPlayAgain, onSetu
             const chips = masterChips(p.id)
             const personal = game.personal?.playerId === p.id ? game.personal.rule : null
             return (
-              <div key={p.id} className={`flex flex-col gap-1.5 rounded-[14px] px-3.5 py-3 ${p.out ? 'opacity-50' : isTurn ? 'anim-turn bg-cream text-ink' : 'bg-[rgba(246,234,211,0.08)]'}`}>
+              <div key={p.id} className={`relative flex flex-col gap-1.5 rounded-[14px] px-3.5 py-3 ${p.out ? 'opacity-50' : isTurn ? 'anim-turn bg-cream text-ink' : 'bg-[rgba(246,234,211,0.08)]'}`}>
                 <div className="flex items-baseline gap-2.5">
-                  <span className={`flex-1 text-xl font-extrabold ${p.out ? 'line-through' : ''}`}>
+                  {/* tapping a name opens the host's skip / remove menu */}
+                  <button type="button" disabled={p.out || !!game.winners} onClick={() => { setMenuFor(menuFor === p.id ? null : p.id); setConfirmRemove(false) }} aria-expanded={menuFor === p.id} className={`flex-1 text-left text-xl font-extrabold disabled:opacity-100 ${p.out ? 'line-through' : ''}`}>
                     {p.name}
                     {isTurn && <span className="ml-2 text-xs tracking-[0.1em] text-berry">UP NOW</span>}
                     {busy.has(p.id) && <span className="ml-2 text-xs tracking-[0.1em] text-amber">PICKING</span>}
-                  </span>
+                  </button>
                   {p.out ? (
                     <span className="text-sm font-extrabold tracking-[0.1em]">OUT</span>
                   ) : (
@@ -178,6 +184,17 @@ export default function Table({ game, code, canUndo, onUndo, onPlayAgain, onSetu
                   <div className="flex flex-wrap gap-1.5">
                     {chips.map((c) => <span key={c} className={`rounded-full px-2.5 py-0.5 text-[13px] font-extrabold ${isTurn ? 'bg-amber' : 'bg-gold text-wood-dark'}`}>{c}</span>)}
                     {personal && <span className="rounded-lg bg-berry px-2.5 py-1 text-[13px] font-extrabold text-paper">Personal: {ruleText(personal)}</span>}
+                  </div>
+                )}
+                {menuFor === p.id && !p.out && (
+                  <div className="anim-pop flex flex-wrap gap-2 pt-1">
+                    {isTurn && <button type="button" onClick={() => { onSkip(); setMenuFor(null) }} className="rounded-full bg-amber px-3 py-1.5 text-sm font-extrabold text-wood-dark">Skip their turn</button>}
+                    {confirmRemove ? (
+                      <button type="button" onClick={() => { onRemove(p.id); setMenuFor(null) }} className="rounded-full bg-berry px-3 py-1.5 text-sm font-extrabold text-paper">Yes, remove {p.name}</button>
+                    ) : (
+                      <button type="button" onClick={() => setConfirmRemove(true)} className="rounded-full border-2 border-current px-3 py-1 text-sm font-extrabold">Remove from game</button>
+                    )}
+                    <button type="button" onClick={() => setMenuFor(null)} className="px-2 py-1.5 text-sm font-extrabold underline">Close</button>
                   </div>
                 )}
               </div>
