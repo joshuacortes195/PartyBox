@@ -11,7 +11,7 @@ export default function PhonePage() {
   // name is remembered per tab so a refresh drops you straight back in
   const [name, setName] = useState<string | null>(() => sessionStorage.getItem('pb:name'))
   const [draft, setDraft] = useState(() => localStorage.getItem('pb:lastName') ?? '')
-  const { me, snap, act } = usePhoneRoom(code, name)
+  const { me, snap, act, lost } = usePhoneRoom(code, name)
 
   // name entry before joining
   if (!name) {
@@ -37,5 +37,11 @@ export default function PhonePage() {
     )
   }
 
-  return <Phone me={me} code={code} snap={snap} act={act} />
+  return (
+    <>
+      {/* shows when the table screen stops answering, it clears itself when the table is back */}
+      {lost && <div role="status" className="anim-rise fixed inset-x-0 top-0 z-50 bg-berry px-4 py-2.5 text-center font-round font-extrabold text-paper">Lost the table. Is the big screen still open? Reconnecting<span className="anim-dots">...</span></div>}
+      <Phone me={me} code={code} snap={snap} act={act} />
+    </>
+  )
 }

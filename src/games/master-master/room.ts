@@ -189,6 +189,9 @@ export function usePhoneRoom(code: string, name: string | null) {
   const gotState = useRef(false)
   const last = useRef({ run: '', rev: -1 })
   const pair = useRef<Promise<KeyPair | null> | null>(null)
+  // when we last heard from the table, the host re-sends every 4 seconds so 10 quiet seconds means it's gone
+  const lastHeard = useRef(0)
+  const [lost, setLost] = useState(false)
 
   useEffect(() => {
     if (!name) return
@@ -225,6 +228,8 @@ export function usePhoneRoom(code: string, name: string | null) {
       (m) => {
         if (m.t === 'state') {
           gotState.current = true
+          lastHeard.current = Date.now()
+          setLost(false)
           void receive(m.snapshot as Snapshot)
         }
       },
@@ -234,6 +239,10 @@ export function usePhoneRoom(code: string, name: string | null) {
     // keep saying hello until the center screen answers
     const id = setInterval(() => {
       if (!gotState.current) hello()
+      if (gotState.current && Date.now() - lastHeard.current > 10000) {
+        setLost(true)
+        hello()
+      }
     }, 2500)
     return () => {
       clearInterval(id)
@@ -243,5 +252,5 @@ export function usePhoneRoom(code: string, name: string | null) {
 
   const act = useCallback((action: Action) => chan.current?.send({ t: 'act', from: me, action }), [me])
 
-  return { me, snap, act }
+  return { me, snap, act, lost }
 }
