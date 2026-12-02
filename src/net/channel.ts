@@ -24,12 +24,22 @@ export function openChannel(code: string, onMsg: (m: Msg) => void, onReady?: () 
     const client = supabase
     // ponytail: public broadcast channel, anyone with the code can listen in. fine for a party game, use private channels + rls if that changes
     const ch = client.channel(`room:${code}`, { config: { broadcast: { self: false } } })
+    // messages sent before the socket is joined wait here instead of falling back to slow http
+    let ready = false
+    let queue: Msg[] = []
+    const post = (m: Msg) => void ch.send({ type: 'broadcast', event: 'msg', payload: m })
     ch.on('broadcast', { event: 'msg' }, ({ payload }) => onMsg(payload as Msg))
     ch.subscribe((status) => {
-      if (status === 'SUBSCRIBED') onReady?.()
+      ready = status === 'SUBSCRIBED'
+      if (!ready) return
+      // only the newest state matters, older queued states get dropped
+      const lastState = queue.findLast((m) => m.t === 'state')
+      queue.filter((m) => m.t !== 'state' || m === lastState).forEach(post)
+      queue = []
+      onReady?.()
     })
     return {
-      send: (m) => void ch.send({ type: 'broadcast', event: 'msg', payload: m }),
+      send: (m) => (ready ? post(m) : void queue.push(m)),
       close: () => void client.removeChannel(ch),
     }
   }
