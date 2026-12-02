@@ -51,7 +51,7 @@ function Deck({ label, count, className, top, animKey, anim }: { label: string; 
 function RuleSlot({ n, rule, dealing }: { n: number; rule: RuleCard; dealing: boolean }) {
   return (
     <div key={rule.id + (rule.written ?? '')} className={`flex items-center gap-4 rounded-[14px] border-[6px] border-paper bg-cream p-3 pr-5 text-ink shadow-[0_6px_0_#2b1d14] ${dealing ? 'anim-deal-in' : ''}`}>
-      <RuleArt art={rule.art} word={rule.word} className="h-20 w-24" />
+      <RuleArt art={rule.art} word={rule.word} className="h-24 w-28" />
       <div className="min-w-0">
         <div className="text-xs font-extrabold tracking-[0.14em] text-berry">MASTER RULE {n}{rule.custom ? ' · HOUSE' : ''}</div>
         <div className="font-serif text-2xl font-extrabold leading-tight">{ruleText(rule)}</div>
@@ -62,6 +62,7 @@ function RuleSlot({ n, rule, dealing }: { n: number; rule: RuleCard; dealing: bo
 
 export default function Table({ game, code, canUndo, onUndo, onPlayAgain, onSetup }: Props) {
   const [rulesOpen, setRulesOpen] = useState(false)
+  const [ending, setEnding] = useState(false)
   const turn = currentPlayer(game)
   const penaltyFlash = useFlash(game.lastPenalty?.seq)
   const outFlash = useFlash(game.lastOut?.seq, 3500)
@@ -83,7 +84,7 @@ export default function Table({ game, code, canUndo, onUndo, onPlayAgain, onSetu
   const busy = new Set(game.choices.map((c) => c.playerId))
 
   return (
-    <div className="cabin-wood flex min-h-screen flex-col font-round text-[#f8ecd6]">
+    <div className="tv-scale cabin-wood flex min-h-screen flex-col font-round text-[#f8ecd6]">
       <div className="cabin-plaid" />
 
       {/* top bar, game name, code and buttons */}
@@ -96,6 +97,16 @@ export default function Table({ game, code, canUndo, onUndo, onPlayAgain, onSetu
         <div className="flex gap-2.5">
           <button type="button" onClick={onUndo} disabled={!canUndo} className="rounded-full border-2 border-[#8a6a4a] px-5 py-2.5 font-extrabold">Undo</button>
           <button type="button" onClick={() => setRulesOpen(true)} className="rounded-full border-2 border-[#8a6a4a] px-5 py-2.5 font-extrabold">Rules</button>
+          {/* ending a game asks first, a stray click shouldn't wipe a whole game */}
+          {ending ? (
+            <span className="anim-pop flex items-center gap-2 rounded-full bg-berry py-1 pl-4 pr-1 font-extrabold text-paper">
+              End this game?
+              <button type="button" onClick={onSetup} className="rounded-full bg-paper px-4 py-1.5 text-ink">Yes</button>
+              <button type="button" onClick={() => setEnding(false)} className="rounded-full px-3 py-1.5">No</button>
+            </span>
+          ) : (
+            <button type="button" onClick={() => setEnding(true)} className="rounded-full border-2 border-[#8a6a4a] px-5 py-2.5 font-extrabold">End game</button>
+          )}
         </div>
       </header>
 
