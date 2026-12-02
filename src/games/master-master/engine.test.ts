@@ -156,6 +156,7 @@ describe('penalties', () => {
     expect(reduce(s, { type: 'pass', playerId: 'alex', targetId: 'alex' })).toBe(s)
     s = run(s, { type: 'pass', playerId: 'alex', targetId: 'jordan' })
     expect(s.players[3].penalties).toBe(1)
+    expect(s.lastPass).toMatchObject({ fromId: 'alex', toId: 'jordan' })
     expect(s.choices).toEqual([])
   })
 

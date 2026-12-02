@@ -68,6 +68,9 @@ export default function Table({ game, code, canUndo, onUndo, onPlayAgain, onSetu
   const swapFlash = useFlash(game.lastSwap?.seq, 900)
   const lastPenaltyPlayer = game.lastPenalty && playerById(game, game.lastPenalty.playerId)
   const outPlayer = game.lastOut && playerById(game, game.lastOut.playerId)
+  const passFlash = useFlash(game.lastPass?.seq)
+  const passFrom = game.lastPass && playerById(game, game.lastPass.fromId)
+  const passTo = game.lastPass && playerById(game, game.lastPass.toId)
 
   // groups each player's masters, Thumb x2 and so on
   const masterChips = (id: string) => {
@@ -167,6 +170,14 @@ export default function Table({ game, code, canUndo, onUndo, onPlayAgain, onSetu
           <div className="text-sm font-extrabold tracking-[0.14em] text-berry">{lastPenaltyPlayer.name.toUpperCase()} DREW</div>
           <div className="font-serif text-5xl font-extrabold">{PENALTY_TEXT[game.lastPenalty.kind].title}</div>
           <div className="text-lg font-bold">{PENALTY_TEXT[game.lastPenalty.kind].text}</div>
+        </div>
+      )}
+
+      {/* a lucky day got handed to someone */}
+      {passFlash && passFrom && passTo && !penaltyFlash && (
+        <div key={game.lastPass!.seq} className="anim-pop pointer-events-none fixed bottom-8 left-1/2 z-20 -translate-x-1/2 rounded-2xl border-8 border-paper bg-cream px-8 py-5 text-center text-ink shadow-2xl" role="status">
+          <div className="text-sm font-extrabold tracking-[0.14em] text-berry">LUCKY DAY</div>
+          <div className="font-serif text-4xl font-extrabold">{passFrom.name} gave it to {passTo.name}</div>
         </div>
       )}
 

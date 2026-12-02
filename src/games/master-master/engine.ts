@@ -55,6 +55,8 @@ export interface GameState {
   lastPenalty: { playerId: string; kind: PenaltyKind; seq: number } | null
   lastSwap: { slot: 0 | 1; seq: number } | null
   lastOut: { playerId: string; seq: number } | null
+  // who handed a lucky day penalty to whom, so their phone can say why their count went up
+  lastPass: { fromId: string; toId: string; seq: number } | null
 }
 
 export interface CustomRule { id: string; text: string }
@@ -160,7 +162,7 @@ export function createGame(config: GameConfig): GameState {
     mode: config.mode, limit, players, turn: first,
     drawPile, discard: [], penaltyPile, rulePile, rules,
     personal: null, drawn: null, choices: [], winners: null, seed,
-    seq: 0, lastPenalty: null, lastSwap: null, lastOut: null,
+    seq: 0, lastPenalty: null, lastSwap: null, lastOut: null, lastPass: null,
   }
 }
 
@@ -294,7 +296,7 @@ export function reduce(s: GameState, a: Action): GameState {
       const c = choiceFor(s, a.playerId)
       const target = playerById(s, a.targetId)
       if (c?.kind !== 'lucky' || !target || target.out || target.id === a.playerId) return s
-      const next = { ...s, choices: s.choices.filter((x) => x !== c), seq: s.seq + 1 }
+      const next = { ...s, choices: s.choices.filter((x) => x !== c), seq: s.seq + 1, lastPass: { fromId: a.playerId, toId: a.targetId, seq: s.seq + 1 } }
       return addPenalty(next, a.targetId)
     }
 

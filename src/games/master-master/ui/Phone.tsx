@@ -89,8 +89,9 @@ function Hud({ game, me, code, act }: { game: GameState; me: Player; code: strin
   const [word, setWord] = useState('')
   const [written, setWritten] = useState('')
   const [keep, setKeep] = useState(true)
-  const [dismissed, setDismissed] = useState<number | null>(null)
-  const [loadSeq] = useState(game.lastPenalty?.seq)
+  const [dismissed, setDismissed] = useState(0)
+  // anything that happened before this phone loaded isn't news
+  const [loadSeq] = useState(game.seq)
 
   const turn = currentPlayer(game)
   const myTurn = turn.id === me.id && !game.winners
@@ -107,14 +108,22 @@ function Hud({ game, me, code, act }: { game: GameState; me: Player; code: strin
     if (myTurn && !myCard) navigator.vibrate?.(80)
   }, [myTurn, myCard])
 
-  // show the bummer you just drew for a moment, skipping whatever was there when the phone loaded
+  // a short pop up for news about you: a bummer you drew, or someone handing you their lucky day
   const lp = game.lastPenalty
-  const showBummer = !!lp && lp.playerId === me.id && lp.kind === 'bummer' && lp.seq !== loadSeq && lp.seq !== dismissed
+  const pass = game.lastPass
+  const fresh = (seq: number) => seq > loadSeq && seq > dismissed
+  const notice =
+    pass && pass.toId === me.id && fresh(pass.seq)
+      ? { seq: pass.seq, title: 'Passed to you', text: `${playerById(game, pass.fromId)?.name} had a Lucky Day and gave you their penalty.` }
+      : lp && lp.playerId === me.id && lp.kind === 'bummer' && fresh(lp.seq)
+        ? { seq: lp.seq, title: PENALTY_TEXT.bummer.title, text: PENALTY_TEXT.bummer.text }
+        : null
+  const noticeSeq = notice?.seq
   useEffect(() => {
-    if (!showBummer || !lp) return
-    const id = setTimeout(() => setDismissed(lp.seq), 2500)
+    if (!noticeSeq) return
+    const id = setTimeout(() => setDismissed(noticeSeq), 3000)
     return () => clearTimeout(id)
-  }, [showBummer, lp])
+  }, [noticeSeq])
 
   // sends the blank rule, and saves it to this phone's custom rules if ticked
   const submitWrite = () => {
@@ -135,16 +144,33 @@ function Hud({ game, me, code, act }: { game: GameState; me: Player; code: strin
     masters.set(m.card.key, g)
   }
 
-  // spectating once you're out
+  // spectating once you're out, or the end of the game, with how it ended and everyone's counts
   if (me.out || game.winners) {
     const won = game.winners?.includes(me.id)
+    const passedOut = game.lastOut?.playerId === me.id && game.lastPass?.toId === me.id && game.lastPass.seq >= game.lastOut.seq - 1
+    const reason = me.out
+      ? passedOut
+        ? `${playerById(game, game.lastPass!.fromId)?.name} passed you a Lucky Day and that was penalty ${game.limit}.`
+        : `You reached ${game.limit} penalties.`
+      : game.mode === 'fewest' ? 'The deck ran out.' : 'Everyone else is out.'
+    const standings = [...game.players].sort((a, b) => Number(a.out) - Number(b.out) || a.penalties - b.penalties)
     return (
       <Frame>
         <header className="flex items-center justify-between"><span className="font-serif text-2xl font-extrabold text-gold">{me.name}</span><span className="text-sm font-bold text-straw">Room {prettyCode(code)}</span></header>
-        <div className="anim-pop flex flex-1 flex-col items-center justify-center gap-3 text-center">
+        <div className="anim-pop flex flex-col items-center gap-2 pt-6 text-center">
           <h1 className="m-0 font-serif text-5xl font-extrabold text-gold">{game.winners ? (won ? 'You won!' : 'Game over') : "You're out"}</h1>
-          <p className="m-0 text-lg font-bold text-straw">{game.winners ? `${game.winners.map((id) => playerById(game, id)?.name).join(' & ')} ${game.winners.length > 1 ? 'win' : 'wins'}.` : 'Keep watching the table and call people out.'}</p>
+          {game.winners && <p className="m-0 text-xl font-extrabold">{game.winners.map((id) => playerById(game, id)?.name).join(' & ')} {game.winners.length > 1 ? 'win' : 'wins'}.</p>}
+          <p className="m-0 text-lg font-bold text-straw">{reason}</p>
+          {!game.winners && <p className="m-0 font-bold text-straw">Keep watching the table and call people out.</p>}
         </div>
+        <ul className="m-0 mt-4 flex list-none flex-col gap-1.5 p-0">
+          {standings.map((p) => (
+            <li key={p.id} className={`flex items-center justify-between rounded-xl px-4 py-3 font-extrabold ${p.id === me.id ? 'bg-cream text-ink' : 'bg-[rgba(246,234,211,0.1)]'} ${p.out ? 'opacity-60' : ''}`}>
+              <span>{p.name}{p.id === me.id ? ' (you)' : ''}{game.winners?.includes(p.id) ? ' · winner' : p.out ? ' · out' : ''}</span>
+              <span className="font-serif text-xl">{p.penalties}{game.mode === 'elimination' && ` / ${game.limit}`}</span>
+            </li>
+          ))}
+        </ul>
       </Frame>
     )
   }
@@ -247,11 +273,14 @@ function Hud({ game, me, code, act }: { game: GameState; me: Player; code: strin
       {sheet === 'penalty' && (
         <Sheet title="Draw a penalty?" onClose={() => setSheet(null)}>
           <p className="m-0 text-[17px] font-semibold leading-normal text-ink-soft">You'll take the top card from the penalty deck. Everyone sees it on the big screen.</p>
-          <div className="flex items-center gap-2.5 rounded-xl bg-paper p-3.5">
-            <span className="font-extrabold">You'll be at</span>
-            <span className="font-serif text-2xl font-extrabold text-berry">{me.penalties + 1}{game.mode === 'elimination' && ` / ${game.limit}`}</span>
+          <div className="flex flex-col gap-0.5 rounded-xl bg-paper p-3.5">
+            <span className="text-sm font-extrabold text-ink-soft">You'll be at</span>
+            <span className="font-serif text-3xl font-extrabold leading-none text-berry">{me.penalties + 1}{game.mode === 'elimination' && ` / ${game.limit}`}</span>
             <span className="text-sm font-semibold text-ink-soft">unless it's a Lucky Day</span>
           </div>
+          {game.mode === 'elimination' && me.penalties + 1 >= game.limit && (
+            <p role="alert" className="m-0 rounded-xl bg-berry p-3 font-extrabold text-paper">That's your last one. If it's not a Lucky Day, you're out.</p>
+          )}
           <button type="button" onClick={() => { act({ type: 'penalty', playerId: me.id }); setSheet(null) }} className="rounded-[14px] bg-berry p-4 text-xl font-extrabold text-paper shadow-[0_5px_0_#5e1a12]">Yes, draw it</button>
           <button type="button" onClick={() => setSheet(null)} className="rounded-[14px] border-2 border-ink p-3.5 text-lg font-extrabold">Never mind</button>
         </Sheet>
@@ -318,11 +347,11 @@ function Hud({ game, me, code, act }: { game: GameState; me: Player; code: strin
         </Sheet>
       )}
 
-      {/* quick look at the bummer you just drew */}
-      {showBummer && (
-        <div className="anim-pop fixed inset-x-6 top-1/3 z-20 rounded-2xl border-8 border-paper bg-cream p-6 text-center text-ink shadow-2xl" role="status">
-          <div className="font-serif text-4xl font-extrabold">{PENALTY_TEXT.bummer.title}</div>
-          <div className="text-lg font-bold">{PENALTY_TEXT.bummer.text}</div>
+      {/* quick pop up for news about you */}
+      {notice && (
+        <div key={notice.seq} className="anim-pop fixed inset-x-6 top-1/3 z-20 rounded-2xl border-8 border-paper bg-cream p-6 text-center text-ink shadow-2xl" role="status">
+          <div className="font-serif text-4xl font-extrabold">{notice.title}</div>
+          <div className="text-lg font-bold">{notice.text}</div>
         </div>
       )}
 
