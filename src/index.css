@@ -1,111 +1,115 @@
-:root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+@import "tailwindcss";
 
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
+/* colors and fonts for both looks: night table (partybox shell) and cabin (master master) */
+@theme {
+  --font-display: "Bricolage Grotesque", system-ui, sans-serif;
+  --font-sans: "DM Sans", system-ui, sans-serif;
+  --font-serif: "Fraunces", Georgia, serif;
+  --font-round: "Nunito", system-ui, sans-serif;
 
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
-  color-scheme: light dark;
-  color: var(--text);
-  background: var(--bg);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  /* night table */
+  --color-night: #0d0d12;
+  --color-night-2: #17162a;
+  --color-night-3: #1d1b2e;
+  --color-night-line: #2c2a44;
+  --color-night-edge: #3a3850;
+  --color-chalk: #f4f1ea;
+  --color-fog: #b9b5c9;
+  --color-sun: #ffc93c;
+  --color-teal: #2ee6c5;
+  --color-pink: #ff4d8d;
 
-  @media (max-width: 1024px) {
-    font-size: 16px;
-  }
+  /* cabin */
+  --color-wood: #3a2618;
+  --color-wood-dark: #2b1d14;
+  --color-wood-light: #5a3b24;
+  --color-bark: #5e4430;
+  --color-cream: #f6ead3;
+  --color-paper: #fffaf0;
+  --color-gold: #f3d9a4;
+  --color-straw: #d6bf98;
+  --color-tan: #c9b48e;
+  --color-berry: #9c2f22;
+  --color-forest: #2f4a33;
+  --color-amber: #e0a43a;
+  --color-ink: #3a2618;
+  --color-ink-soft: #6b5444;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-  }
+html, body, #root { min-height: 100%; }
+body { margin: 0; background: var(--color-night); color: var(--color-chalk); font-family: var(--font-sans); -webkit-tap-highlight-color: transparent; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: .5; }
 
-  #social .button-icon {
-    filter: invert(1) brightness(2);
-  }
-}
+/* keyboard focus ring that shows up on both looks */
+:focus-visible { outline: 3px solid var(--color-sun); outline-offset: 3px; }
 
-#root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-}
+/* cabin wood planks and the plaid stripe along the top */
+.cabin-wood { background-color: var(--color-wood); background-image: repeating-linear-gradient(90deg, rgba(0,0,0,.12) 0 2px, transparent 2px 140px), repeating-linear-gradient(0deg, rgba(255,220,170,.03) 0 1px, transparent 1px 7px); }
+.cabin-plaid { height: 14px; background: repeating-linear-gradient(90deg, #9c2f22 0 40px, #6e1f17 40px 48px, #9c2f22 48px 88px, #2f4a33 88px 96px); }
 
-body {
-  margin: 0;
-}
+/* ---------- motion, every class here is turned off for reduced motion ---------- */
 
-h1,
-h2 {
-  font-family: var(--heading);
-  font-weight: 500;
-  color: var(--text-h);
-}
+/* a face down card slides off the deck toward the turn panel */
+@keyframes mm-deal { 0% { transform: translate(0,0) rotate(0); opacity: 0 } 10% { opacity: 1 } 70% { transform: translate(170px,-10px) rotate(12deg) scale(.9); opacity: 1 } 100% { transform: translate(200px,0) rotate(16deg) scale(.4); opacity: 0 } }
+.anim-deal { animation: mm-deal .9s cubic-bezier(.3,.7,.2,1) both }
 
-h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
-  @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
-  }
-}
-h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-  @media (max-width: 1024px) {
-    font-size: 20px;
-  }
-}
-p {
-  margin: 0;
-}
+/* top of a deck lifts when it's drawn from */
+@keyframes mm-lift { 0%,100% { transform: translateY(0) rotate(0) } 40% { transform: translateY(-16px) rotate(-3deg) } }
+.anim-lift { animation: mm-lift .6s ease-in-out }
 
-code,
-.counter {
-  font-family: var(--mono);
-  display: inline-flex;
-  border-radius: 4px;
-  color: var(--text-h);
-}
+/* penalty deck wiggles when someone draws from it */
+@keyframes mm-wiggle { 0%,100% { transform: rotate(0) } 25% { transform: rotate(-5deg) translateY(-8px) } 55% { transform: rotate(4deg) } 80% { transform: rotate(-1deg) } }
+.anim-wiggle { animation: mm-wiggle .6s ease-in-out }
 
-code {
-  font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
+/* a number bumps when it goes up */
+@keyframes mm-bump { 0%,100% { transform: scale(1) } 35% { transform: scale(1.45); color: #ff8a6b } }
+.anim-bump { display: inline-block; animation: mm-bump .55s ease-out }
+
+/* a card flips face up */
+@keyframes mm-flip { 0% { transform: rotateY(180deg) scale(.85); opacity: .3 } 60% { transform: rotateY(0) scale(1.04); opacity: 1 } 100% { transform: none } }
+.anim-flip { animation: mm-flip .7s cubic-bezier(.2,.8,.2,1) both; backface-visibility: hidden }
+
+/* a new master rule deals in from the rules deck */
+@keyframes mm-deal-in { 0% { transform: translateX(120px) rotate(8deg) scale(.8); opacity: 0 } 100% { transform: none; opacity: 1 } }
+.anim-deal-in { animation: mm-deal-in .7s cubic-bezier(.2,.8,.2,1) both }
+
+/* things popping onto the screen (sheets, toasts, banners) */
+@keyframes mm-pop { 0% { transform: scale(.6); opacity: 0 } 70% { transform: scale(1.05); opacity: 1 } 100% { transform: none } }
+.anim-pop { animation: mm-pop .45s cubic-bezier(.2,.8,.2,1) both }
+@keyframes mm-rise { 0% { transform: translateY(40px); opacity: 0 } 100% { transform: none; opacity: 1 } }
+.anim-rise { animation: mm-rise .4s cubic-bezier(.2,.8,.2,1) both }
+
+/* whose turn it is breathes a little */
+@keyframes mm-glow { 0%,100% { box-shadow: 0 0 0 3px #e0a43a } 50% { box-shadow: 0 0 0 3px #e0a43a, 0 0 22px rgba(224,164,58,.55) } }
+.anim-turn { animation: mm-glow 2.4s ease-in-out infinite }
+
+/* drawing dots tick along */
+@keyframes mm-dots { 0% { clip-path: inset(0 100% 0 0) } 100% { clip-path: inset(0 0 0 0) } }
+.anim-dots { display: inline-block; animation: mm-dots 1.4s steps(4) infinite }
+
+/* winners confetti falling */
+@keyframes mm-fall { 0% { transform: translateY(-10vh) rotate(0); opacity: 1 } 100% { transform: translateY(110vh) rotate(540deg); opacity: .9 } }
+.anim-fall { animation: mm-fall linear infinite }
+
+/* rule pictures, small loops */
+@keyframes mm-slap { 0%,40%,100% { transform: translateY(-14px) rotate(-10deg) } 50% { transform: translateY(6px) rotate(0) } 60% { transform: translateY(-14px) rotate(-10deg) } }
+.art-slap { animation: mm-slap 1.6s ease-in infinite; transform-origin: 50% 100%; transform-box: fill-box }
+@keyframes mm-burst { 0%,45% { opacity: 0; transform: scale(.6) } 52% { opacity: 1; transform: scale(1) } 70%,100% { opacity: 0; transform: scale(1.2) } }
+.art-burst { animation: mm-burst 1.6s ease-out infinite; transform-origin: center; transform-box: fill-box }
+@keyframes mm-bubble { 0%,70% { transform: scale(1); opacity: 1 } 80% { transform: scale(0); opacity: 0 } 92% { transform: scale(1.12); opacity: 1 } 100% { transform: scale(1); opacity: 1 } }
+.art-bubble { animation: mm-bubble 2.6s ease-in-out infinite; transform-origin: 20% 90%; transform-box: fill-box }
+@keyframes mm-strike { 0%,70% { stroke-dashoffset: 0 } 80%,92% { stroke-dashoffset: 60 } 100% { stroke-dashoffset: 0 } }
+.art-strike { stroke-dasharray: 60; animation: mm-strike 2.6s ease-in-out infinite }
+@keyframes mm-stand { 0%,30%,100% { transform: translateY(14px) } 50%,80% { transform: translateY(0) } }
+.art-stand { animation: mm-stand 2.2s ease-in-out infinite; transform-box: fill-box }
+@keyframes mm-raise { 0%,30%,100% { transform: rotate(60deg) } 50%,80% { transform: rotate(0) } }
+.art-raise { animation: mm-raise 2.2s ease-in-out infinite; transform-origin: 0% 100%; transform-box: fill-box }
+@keyframes mm-shake { 0%,100% { transform: rotate(0) } 25% { transform: rotate(-12deg) } 75% { transform: rotate(12deg) } }
+.art-shake { animation: mm-shake 1s ease-in-out infinite; transform-origin: center; transform-box: fill-box }
+@keyframes mm-press { 0%,100% { transform: translateY(0) } 50% { transform: translateY(3px) } }
+.art-press { animation: mm-press 1.8s ease-in-out infinite; transform-box: fill-box }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
