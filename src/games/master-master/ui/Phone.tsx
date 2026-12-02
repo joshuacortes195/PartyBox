@@ -209,6 +209,14 @@ function Hud({ game, me, code, act }: { game: GameState; me: Player; code: strin
         </div>
       )}
 
+      {/* copy cats and echoes other players pointed at you */}
+      {game.players.flatMap((p) => p.out ? [] : p.masters.filter((m) => m.targetId === me.id).map((m) => ({ by: p.name, m }))).map(({ by, m }, i) => (
+        <div key={`${m.card.id}-${i}`} className="anim-pop rounded-xl border-2 border-amber bg-[rgba(224,164,58,0.15)] px-3.5 py-2.5">
+          <div className="text-xs font-extrabold tracking-[0.14em] text-gold">{m.word ? `YOU'RE ${by.toUpperCase()}'S ECHO` : `YOU'RE ${by.toUpperCase()}'S COPY CAT`}</div>
+          <div className="font-bold">{m.word ? `When ${by} says "${m.word}", say it back within 3 seconds.` : `When ${by} does their action, copy it.`}</div>
+        </div>
+      ))}
+
       {/* every master you hold, scrolls when there are a lot */}
       <section className="flex min-h-0 flex-1 flex-col gap-2">
         <div className="flex items-baseline justify-between">
