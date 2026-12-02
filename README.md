@@ -23,7 +23,9 @@ The first game is **Master Master**: draw a card on your turn (only you see it),
 - Drawn cards are encrypted per phone (ECDH key exchange + AES-GCM), so only the drawer's phone can read its card even though every phone gets the same broadcast
 - Host controls on the scoreboard to skip a stuck turn or remove a player, an End game button, and a reconnecting banner on phones when the table drops
 - Sound effects made with Web Audio (no audio files) and a sound toggle
-- The table scales up on big TVs so it reads from across the room
+- The table scales up on big TVs so it reads from across the room, with a full screen button, and the TV and phones stay awake during a game
+- Every phone action carries an id the phone resends until the table confirms it, and the table counts each id once, so taps during a reload or network blip are never lost or doubled
+- Installable on a phone home screen (web app manifest)
 - Optional magic link accounts that sync custom rules, hosting settings and saved games
 
 ## Running it
@@ -54,6 +56,7 @@ Rooms use Supabase Realtime broadcast and need no tables. The `vercel.json` rewr
 |---|---|
 | `npm run dev` | dev server |
 | `npm test` | engine and room unit tests plus a 600 game bot playtest |
+| `npm run e2e` | Playwright end to end test: a table and three phones join, deal, draw privately, take a penalty and undo (run `npx playwright install chromium` once first) |
 | `npm run typecheck` | TypeScript check |
 | `npm run lint` | oxlint |
 | `npm run build` | production build |
@@ -76,10 +79,11 @@ src/
   lib/                          storage helpers and sound effects
   pages/                        PartyBox home, join and account pages
 supabase/migrations/            tables and row level security for accounts
+e2e/                            Playwright end to end test
 ```
 
 Adding a game means a new folder under `src/games/`, an entry in `registry.ts` and its routes.
 
 ## Tech
 
-React 19, TypeScript, Vite, Tailwind CSS v4, React Router, Supabase (Realtime, Auth, Postgres), Vitest.
+React 19, TypeScript, Vite, Tailwind CSS v4, React Router, Supabase (Realtime, Auth, Postgres), Web Crypto, Web Audio, Vitest, Playwright.
