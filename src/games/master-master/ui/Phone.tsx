@@ -25,7 +25,7 @@ const KIND_STYLE = {
 const Frame = ({ children }: { children: React.ReactNode }) => (
   <div className="cabin-wood flex min-h-[100dvh] flex-col font-round text-[#f8ecd6]">
     <div className="cabin-plaid h-2.5" />
-    <div className="mx-auto flex w-full max-w-md flex-1 flex-col gap-3 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">{children}</div>
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-3 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">{children}</main>
   </div>
 )
 
