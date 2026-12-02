@@ -188,6 +188,7 @@ describe('personal rules', () => {
     s = run(s, { type: 'personal', playerId: 'jordan', callerId: 'riley' })
     expect(s.personal?.playerId).toBe('jordan')
     expect(s.rulePile.at(-1)?.id).toBe(first.id)
+    expect(s.lastPersonal).toMatchObject({ toId: 'jordan', fromId: 'alex' })
   })
 
   it('a repeat loser swaps for a fresh rule', () => {

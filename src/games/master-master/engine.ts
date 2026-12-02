@@ -57,6 +57,8 @@ export interface GameState {
   lastOut: { playerId: string; seq: number } | null
   // who handed a lucky day penalty to whom, so their phone can say why their count went up
   lastPass: { fromId: string; toId: string; seq: number } | null
+  // who the personal rule moved to and who had it before, so the old holder hears about it
+  lastPersonal: { toId: string; fromId: string | null; seq: number } | null
 }
 
 export interface CustomRule { id: string; text: string }
@@ -162,7 +164,7 @@ export function createGame(config: GameConfig): GameState {
     mode: config.mode, limit, players, turn: first,
     drawPile, discard: [], penaltyPile, rulePile, rules,
     personal: null, drawn: null, choices: [], winners: null, seed,
-    seq: 0, lastPenalty: null, lastSwap: null, lastOut: null, lastPass: null,
+    seq: 0, lastPenalty: null, lastSwap: null, lastOut: null, lastPass: null, lastPersonal: null,
   }
 }
 
@@ -328,7 +330,7 @@ export function reduce(s: GameState, a: Action): GameState {
       let choices = s.choices.filter((x) => !(x.kind === 'write' && x.slot === 'personal'))
       // blank personal rule, the caller writes it
       if (fresh.blank) choices = [...choices, { kind: 'write', playerId: a.callerId, targetId: a.playerId, slot: 'personal' }]
-      return { ...s, rulePile: rest, personal: { playerId: a.playerId, rule: fresh }, choices, seq: s.seq + 1 }
+      return { ...s, rulePile: rest, personal: { playerId: a.playerId, rule: fresh }, choices, seq: s.seq + 1, lastPersonal: { toId: a.playerId, fromId: s.personal?.playerId ?? null, seq: s.seq + 1 } }
     }
 
     // fills in a blank rule

@@ -35,7 +35,11 @@ const Sheet = ({ title, children, onClose }: { title: string; children: React.Re
   <div className="fixed inset-0 z-30 flex items-end justify-center bg-[rgba(20,12,8,0.6)]" onClick={onClose}>
     <div role="dialog" aria-modal="true" aria-label={title} className="anim-rise flex max-h-[92dvh] w-full max-w-md flex-col gap-3.5 overflow-y-auto rounded-t-[26px] border-t-8 border-paper bg-cream px-5 pb-7 pt-5 text-ink" onClick={(e) => e.stopPropagation()}>
       <span className="h-1.5 w-12 self-center rounded-full bg-tan" aria-hidden="true" />
-      <h2 className="m-0 font-serif text-3xl font-extrabold leading-tight">{title}</h2>
+      <div className="flex items-start justify-between gap-3">
+        <h2 className="m-0 font-serif text-3xl font-extrabold leading-tight">{title}</h2>
+        {/* close at the top too, long sheets like the rules scroll a long way */}
+        {onClose && <button type="button" onClick={onClose} className="shrink-0 rounded-full border-2 border-ink px-3 py-1.5 text-sm font-extrabold">Close</button>}
+      </div>
       {children}
     </div>
   </div>
@@ -112,6 +116,10 @@ function Hud({ game, me, code, act }: { game: GameState; me: Player; code: strin
     if (myTurn && !myCard) navigator.vibrate?.(80)
   }, [myTurn, myCard])
   useSoundOnChange(myTurn ? 'mine' : null, 'turn')
+  // jump back to the top when your turn starts or your card turns over, so the draw button and card are in view
+  useEffect(() => {
+    if (myTurn || myCard) window.scrollTo({ top: 0, behavior: 'smooth' })
+  }, [myTurn, myCard])
   // keep the phone awake while you're still in
   useWakeLock(!me.out && !game.winners)
   useSoundOnChange(cardDef ? myCard?.id : null, 'flip')
@@ -120,8 +128,11 @@ function Hud({ game, me, code, act }: { game: GameState; me: Player; code: strin
   const lp = game.lastPenalty
   const pass = game.lastPass
   const fresh = (seq: number) => seq > loadSeq && seq > dismissed
+  const moved = game.lastPersonal
   const notice =
-    pass && pass.toId === me.id && fresh(pass.seq)
+    moved && moved.fromId === me.id && moved.toId !== me.id && fresh(moved.seq)
+      ? { seq: moved.seq, title: 'Rule gone', text: `Your personal rule is gone. ${playerById(game, moved.toId)?.name} has the personal rule now.` }
+      : pass && pass.toId === me.id && fresh(pass.seq)
       ? { seq: pass.seq, title: 'Passed to you', text: `${playerById(game, pass.fromId)?.name} had a Lucky Day and gave you their penalty.` }
       : lp && lp.playerId === me.id && lp.kind === 'bummer' && fresh(lp.seq)
         ? { seq: lp.seq, title: PENALTY_TEXT.bummer.title, text: PENALTY_TEXT.bummer.text }
@@ -140,6 +151,7 @@ function Hud({ game, me, code, act }: { game: GameState; me: Player; code: strin
     act({ type: 'write', playerId: me.id, text })
     if (keep) setCustom((rs) => [{ id: newId(), title: text.slice(0, 24), text, on: true, fromGame: true }, ...rs])
     setWritten('')
+    setSheet(null)
   }
 
   // grouped masters, a player can hold a lot of them
@@ -280,7 +292,7 @@ function Hud({ game, me, code, act }: { game: GameState; me: Player; code: strin
       </div>
 
       {/* confirm before drawing a penalty */}
-      {sheet === 'penalty' && (
+      {!choice && sheet === 'penalty' && (
         <Sheet title="Draw a penalty?" onClose={() => setSheet(null)}>
           <p className="m-0 text-[17px] font-semibold leading-normal text-ink-soft">You'll take the top card from the penalty deck. Everyone sees it on the big screen.</p>
           <div className="flex flex-col gap-0.5 rounded-xl bg-paper p-3.5">
@@ -297,7 +309,7 @@ function Hud({ game, me, code, act }: { game: GameState; me: Player; code: strin
       )}
 
       {/* lost a master master call, pick who called it */}
-      {sheet === 'lost' && (
+      {!choice && sheet === 'lost' && (
         <Sheet title="Who called Master Master?" onClose={() => setSheet(null)}>
           <p className="m-0 font-semibold text-ink-soft">You'll draw a personal rule that only you follow.</p>
           <PlayerPicker players={callers} onPick={(id) => { act({ type: 'personal', playerId: me.id, callerId: id }); setSheet(null) }} />
@@ -306,7 +318,7 @@ function Hud({ game, me, code, act }: { game: GameState; me: Player; code: strin
       )}
 
       {/* rules in play plus how to play */}
-      {sheet === 'rules' && (
+      {!choice && sheet === 'rules' && (
         <Sheet title="Rules in play" onClose={() => setSheet(null)}>
           {game.rules.map((r, i) => (
             <div key={r.id} className="flex items-center gap-3 rounded-xl bg-paper p-2.5">
@@ -324,7 +336,7 @@ function Hud({ game, me, code, act }: { game: GameState; me: Player; code: strin
         <Sheet title="Lucky Day!">
           <p className="m-0 text-lg font-bold">{PENALTY_TEXT.lucky.text}</p>
           <PlayerPicker players={others} selected={target} onPick={setTarget} limit={game.mode === 'elimination' ? game.limit : undefined} />
-          <button type="button" disabled={!target} onClick={() => { if (target) act({ type: 'pass', playerId: me.id, targetId: target }); setTarget(undefined) }} className="rounded-[14px] bg-amber p-4 text-xl font-extrabold text-wood-dark shadow-[0_5px_0_#a0701f]">{target ? `Give it to ${playerById(game, target)?.name}` : 'Pick a player'}</button>
+          <button type="button" disabled={!target} onClick={() => { if (target) act({ type: 'pass', playerId: me.id, targetId: target }); setTarget(undefined); setSheet(null) }} className="rounded-[14px] bg-amber p-4 text-xl font-extrabold text-wood-dark shadow-[0_5px_0_#a0701f]">{target ? `Give it to ${playerById(game, target)?.name}` : 'Pick a player'}</button>
         </Sheet>
       )}
 
@@ -333,7 +345,7 @@ function Hud({ game, me, code, act }: { game: GameState; me: Player; code: strin
         <Sheet title="Bonus!">
           <p className="m-0 text-lg font-bold">You keep the penalty. Pick a Master Rule to replace with a new one.</p>
           {game.rules.map((r, i) => (
-            <button key={r.id} type="button" onClick={() => act({ type: 'swap', playerId: me.id, slot: i as 0 | 1 })} className="flex items-center gap-3 rounded-xl bg-paper p-3 text-left">
+            <button key={r.id} type="button" onClick={() => { act({ type: 'swap', playerId: me.id, slot: i as 0 | 1 }); setSheet(null) }} className="flex items-center gap-3 rounded-xl bg-paper p-3 text-left">
               <RuleArt art={r.art} word={r.word} className="h-12 w-14" />
               <span className="flex-1 font-serif text-lg font-extrabold leading-tight">{ruleText(r)}</span>
               <span className="text-sm font-extrabold text-berry">Replace</span>
