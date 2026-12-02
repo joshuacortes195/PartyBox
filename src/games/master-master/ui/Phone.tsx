@@ -1,6 +1,6 @@
 // a player's phone: their controller and private hud for master master
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { newId, prettyCode } from '../../../lib/storage'
 import { CARD_BY_KEY, PENALTY_TEXT } from '../cards'
@@ -89,8 +89,8 @@ function Hud({ game, me, code, act }: { game: GameState; me: Player; code: strin
   const [word, setWord] = useState('')
   const [written, setWritten] = useState('')
   const [keep, setKeep] = useState(true)
-  const [result, setResult] = useState<string | null>(null)
-  const seenPenalty = useRef(game.lastPenalty?.seq)
+  const [dismissed, setDismissed] = useState<number | null>(null)
+  const [loadSeq] = useState(game.lastPenalty?.seq)
 
   const turn = currentPlayer(game)
   const myTurn = turn.id === me.id && !game.winners
@@ -107,24 +107,14 @@ function Hud({ game, me, code, act }: { game: GameState; me: Player; code: strin
     if (myTurn && !myCard) navigator.vibrate?.(80)
   }, [myTurn, myCard])
 
-  // show what penalty you just drew for a moment
+  // show the bummer you just drew for a moment, skipping whatever was there when the phone loaded
+  const lp = game.lastPenalty
+  const showBummer = !!lp && lp.playerId === me.id && lp.kind === 'bummer' && lp.seq !== loadSeq && lp.seq !== dismissed
   useEffect(() => {
-    const lp = game.lastPenalty
-    if (!lp || lp.seq === seenPenalty.current) return
-    seenPenalty.current = lp.seq
-    if (lp.playerId !== me.id || lp.kind !== 'bummer') return
-    setResult(lp.kind)
-    const id = setTimeout(() => setResult(null), 2500)
+    if (!showBummer || !lp) return
+    const id = setTimeout(() => setDismissed(lp.seq), 2500)
     return () => clearTimeout(id)
-  }, [game.lastPenalty, me.id])
-
-  // clears the copy cat / echo picks once the card is gone
-  useEffect(() => {
-    if (!myCard) {
-      setTarget(undefined)
-      setWord('')
-    }
-  }, [myCard])
+  }, [showBummer, lp])
 
   // sends the blank rule, and saves it to this phone's custom rules if ticked
   const submitWrite = () => {
@@ -200,7 +190,7 @@ function Hud({ game, me, code, act }: { game: GameState; me: Player; code: strin
               )}
             </div>
           )}
-          <button type="button" disabled={!!cardDef.needsTarget && (!target || (cardDef.needsTarget === 'player-word' && !word.trim()))} onClick={() => act({ type: 'done', playerId: me.id, targetId: target, word })} className="rounded-[14px] bg-wood-dark p-4 text-xl font-extrabold text-gold">
+          <button type="button" disabled={!!cardDef.needsTarget && (!target || (cardDef.needsTarget === 'player-word' && !word.trim()))} onClick={() => { act({ type: 'done', playerId: me.id, targetId: target, word }); setTarget(undefined); setWord('') }} className="rounded-[14px] bg-wood-dark p-4 text-xl font-extrabold text-gold">
             {cardDef.kind === 'master' ? 'Keep it, next turn' : 'Done, next turn'}
           </button>
         </article>
@@ -321,7 +311,7 @@ function Hud({ game, me, code, act }: { game: GameState; me: Player; code: strin
       )}
 
       {/* quick look at the bummer you just drew */}
-      {result && (
+      {showBummer && (
         <div className="anim-pop fixed inset-x-6 top-1/3 z-20 rounded-2xl border-8 border-paper bg-cream p-6 text-center text-ink shadow-2xl" role="status">
           <div className="font-serif text-4xl font-extrabold">{PENALTY_TEXT.bummer.title}</div>
           <div className="text-lg font-bold">{PENALTY_TEXT.bummer.text}</div>

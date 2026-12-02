@@ -46,7 +46,7 @@ export default function RulesContent({ limit = 7 }: Props) {
             <li key={k}><strong>{PENALTY_TEXT[k].title}</strong> {PENALTY_TEXT[k].text}</li>
           ))}
         </ul>
-        <p className="m-0 text-lg leading-relaxed">When a Master Master calls it, everyone puts both hands on their head. The last player to do it draws a personal rule that only they follow. There is one personal rule at a time. If the rule is blank, the player who called it writes it.</p>
+        <p className="m-0 text-lg leading-relaxed">When a player holding a Master Master card calls it, everyone puts both hands on their head. The last player to do it draws a personal rule that only they follow. There is one personal rule at a time. If the rule is blank, the player who called it writes it.</p>
       </Section>
 
       <Section id="win" step="4 · WAYS TO WIN" title="Last two, or fewest">

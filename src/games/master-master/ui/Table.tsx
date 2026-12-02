@@ -18,7 +18,7 @@ interface Props {
 }
 
 // Thumb Master shows as Thumb on the scoreboard, Master Master stays whole
-export const shortName = (key: string) => (key === 'master-master' ? 'Master Master' : CARD_BY_KEY[key].title.replace(' Master', ''))
+const shortName = (key: string) => (key === 'master-master' ? 'Master Master' : CARD_BY_KEY[key].title.replace(' Master', ''))
 
 // true for a few seconds after a counter changes, skips whatever was there on first load
 function useFlash(seq: number | undefined, ms = 2800) {
@@ -152,7 +152,7 @@ export default function Table({ game, code, canUndo, onUndo, onPlayAgain, onSetu
                 {(chips.length > 0 || personal) && !p.out && (
                   <div className="flex flex-wrap gap-1.5">
                     {chips.map((c) => <span key={c} className={`rounded-full px-2.5 py-0.5 text-[13px] font-extrabold ${isTurn ? 'bg-amber' : 'bg-gold text-wood-dark'}`}>{c}</span>)}
-                    {personal && <span className="rounded-full bg-berry px-2.5 py-0.5 text-[13px] font-extrabold text-paper">Personal: {ruleText(personal)}</span>}
+                    {personal && <span className="rounded-lg bg-berry px-2.5 py-1 text-[13px] font-extrabold text-paper">Personal: {ruleText(personal)}</span>}
                   </div>
                 )}
               </div>
