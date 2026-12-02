@@ -1,0 +1,12 @@
+{
+  "name": "PartyBox",
+  "short_name": "PartyBox",
+  "description": "Party card games for playing in person. A TV is the table, everyone plays from their phone.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0d0d12",
+  "theme_color": "#0d0d12",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

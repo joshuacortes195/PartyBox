@@ -11,6 +11,7 @@ import { useCustomRules } from '../settings'
 import RuleArt from './RuleArt'
 import RulesContent from './RulesContent'
 import { useSoundOnChange } from '../../../lib/sound'
+import { useWakeLock } from '../../../lib/screen'
 
 interface Props { me: string; code: string; snap: Snapshot | null; act: (a: Action) => void }
 
@@ -111,6 +112,8 @@ function Hud({ game, me, code, act }: { game: GameState; me: Player; code: strin
     if (myTurn && !myCard) navigator.vibrate?.(80)
   }, [myTurn, myCard])
   useSoundOnChange(myTurn ? 'mine' : null, 'turn')
+  // keep the phone awake while you're still in
+  useWakeLock(!me.out && !game.winners)
   useSoundOnChange(cardDef ? myCard?.id : null, 'flip')
 
   // a short pop up for news about you: a bummer you drew, or someone handing you their lucky day

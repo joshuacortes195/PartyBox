@@ -8,6 +8,7 @@ import type { GameState, RuleCard } from '../engine'
 import RuleArt from './RuleArt'
 import RulesContent from './RulesContent'
 import { useSoundOn, useSoundOnChange } from '../../../lib/sound'
+import { useFullscreen, useWakeLock } from '../../../lib/screen'
 
 interface Props {
   game: GameState
@@ -70,6 +71,9 @@ export default function Table({ game, code, canUndo, onUndo, onPlayAgain, onSetu
   const [menuFor, setMenuFor] = useState<string | null>(null)
   const [confirmRemove, setConfirmRemove] = useState(false)
   const [soundOn, setSoundOn] = useSoundOn()
+  const full = useFullscreen()
+  // keep the tv awake until someone wins
+  useWakeLock(!game.winners)
 
   // sounds for everything that happens at the table
   useSoundOnChange(game.drawn?.card.id, 'draw')
@@ -110,6 +114,7 @@ export default function Table({ game, code, canUndo, onUndo, onPlayAgain, onSetu
           {game.mode === 'fewest' && <span className="font-extrabold text-straw">· Fewest penalties</span>}
         </div>
         <div className="flex gap-2.5">
+          {full.supported && <button type="button" onClick={full.toggle} className="rounded-full border-2 border-[#8a6a4a] px-5 py-2.5 font-extrabold">{full.on ? 'Exit full screen' : 'Full screen'}</button>}
           <button type="button" onClick={() => setSoundOn(!soundOn)} aria-pressed={soundOn} className="rounded-full border-2 border-[#8a6a4a] px-5 py-2.5 font-extrabold">{soundOn ? 'Sound on' : 'Sound off'}</button>
           <button type="button" onClick={onUndo} disabled={!canUndo} className="rounded-full border-2 border-[#8a6a4a] px-5 py-2.5 font-extrabold">Undo</button>
           <button type="button" onClick={() => setRulesOpen(true)} className="rounded-full border-2 border-[#8a6a4a] px-5 py-2.5 font-extrabold">Rules</button>
