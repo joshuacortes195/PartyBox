@@ -24,4 +24,12 @@ export const GAMES: GameEntry[] = [
     settings: true,
     load: () => import('./master-master'),
   },
+  {
+    id: 'count-up',
+    name: 'Count Up',
+    tagline: 'Play every card in order, lowest first, as one team. No talking, just timing.',
+    players: '2 to 4 players',
+    minutes: 20,
+    load: () => import('./count-up'),
+  },
 ]

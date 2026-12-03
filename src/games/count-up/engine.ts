@@ -161,7 +161,7 @@ function play(s: GameState, from: string, card: number): GameState {
 }
 
 // the star goes through: everyone throws out their lowest card face up
-function useStar(s: GameState): GameState {
+function spendStar(s: GameState): GameState {
   const seq = s.seq + 1
   const thrown: Thrown[] = s.players.filter((p) => p.hand.length).map((p) => ({ playerId: p.id, card: p.hand[0] }))
   const hands = s.players.map((p) => p.hand.slice(1))
@@ -192,7 +192,7 @@ export function reduce(s: GameState, a: Action, from: string): GameState {
     case 'suggest': {
       if (s.stars <= 0 || s.vote) return s
       const next = { ...s, vote: { by: from, agreed: [from] } }
-      return next.vote.agreed.length === s.players.length ? useStar(next) : next
+      return next.vote.agreed.length === s.players.length ? spendStar(next) : next
     }
     // one vote on the open star, any no closes it
     case 'vote': {
@@ -200,7 +200,7 @@ export function reduce(s: GameState, a: Action, from: string): GameState {
       if (!a.agree) return { ...s, vote: null }
       const agreed = [...s.vote.agreed, from]
       if (agreed.length < s.players.length) return { ...s, vote: { ...s.vote, agreed } }
-      return useStar({ ...s, vote: { ...s.vote, agreed } })
+      return spendStar({ ...s, vote: { ...s.vote, agreed } })
     }
   }
   return s

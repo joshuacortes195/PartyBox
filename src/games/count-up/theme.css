@@ -1,0 +1,50 @@
+/* count up's deep space look, everything scoped under .cu-root */
+
+/* base colors and font for every count up screen */
+.cu-root {
+  --cu-bg: #050816;
+  --cu-panel: #0e1430;
+  --cu-line: #3b4a7a;
+  --cu-accent: #9db8ff;
+  --cu-text: #eef2ff;
+  --cu-soft: #b9c4e8;
+  --cu-gold: #ffd166;
+  --cu-red: #ff7a90;
+  background: var(--cu-bg);
+  color: var(--cu-text);
+  font-family: Sora, system-ui, sans-serif;
+}
+.cu-root a { color: var(--cu-accent); }
+.cu-root a:hover { color: #d3e0ff; }
+.cu-root :focus-visible { outline: 3px solid var(--cu-gold); outline-offset: 3px; }
+
+/* the big round glowing focus button */
+.cu-focus {
+  background: radial-gradient(circle at 35% 30%, #9db8ff, #3d4fb8 60%, #1a2260);
+  box-shadow: 0 0 0 10px rgba(157, 184, 255, 0.15), 0 0 0 22px rgba(157, 184, 255, 0.07);
+  animation: cu-breathe 3.2s ease-in-out infinite;
+}
+.cu-focus:disabled { animation: none; filter: saturate(0.6); opacity: 0.85; }
+@keyframes cu-breathe {
+  0%, 100% { box-shadow: 0 0 0 10px rgba(157, 184, 255, 0.15), 0 0 0 22px rgba(157, 184, 255, 0.07); }
+  50% { box-shadow: 0 0 0 14px rgba(157, 184, 255, 0.2), 0 0 0 30px rgba(157, 184, 255, 0.08), 0 0 60px rgba(157, 184, 255, 0.35); }
+}
+
+/* the glow ring around the pile number */
+.cu-ring { filter: drop-shadow(0 0 12px rgba(157, 184, 255, 0.55)); }
+
+/* the pile number lands with a small pop */
+@keyframes cu-land { 0% { transform: scale(0.6) translateY(30px); opacity: 0 } 70% { transform: scale(1.06); opacity: 1 } 100% { transform: none } }
+.cu-land { animation: cu-land 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+/* the playable card glows softly */
+.cu-card { box-shadow: 0 0 0 2px #9db8ff, 0 0 24px rgba(157, 184, 255, 0.45); }
+
+/* stars twinkle a little */
+@keyframes cu-twinkle { 0%, 100% { opacity: var(--o) } 50% { opacity: calc(var(--o) * 0.35) } }
+.cu-star { animation: cu-twinkle 4s ease-in-out infinite; }
+
+/* no motion for people who turned it off */
+@media (prefers-reduced-motion: reduce) {
+  .cu-focus, .cu-land, .cu-star { animation: none; }
+}
