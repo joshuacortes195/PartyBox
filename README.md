@@ -29,6 +29,21 @@ Roles, hands, discards, the draw order, scan results and peeks only ever go to t
 - Finishing levels 2, 5 and 8 adds a star, 3, 6 and 9 adds a life (max 5 lives, 3 stars). Clear the last level and you all win.
 - The host's phone applies moves in the order they arrive. A play says which card the phone meant, so two taps landing at once never play a card twice or play a card that was already thrown out.
 
+## Frequency
+
+A clue game for 2 to 12 players on a tuner dial. Every card is a spectrum with two ends (Quiet to Loud, Cheap to Expensive, 127 of them). A hidden target sits somewhere on the half circle dial, with five 7 degree wedges around it worth 2, 3, 4, 3, 2.
+
+How a turn works:
+
+1. The Tuner opens the cover on their own phone, sees the target and gives one clue (typed, or said out loud and tapped Done). No numbers, no words from the card.
+2. The rest of the Tuner's team drags one shared red needle, live on every phone, and anyone of them locks it in. The Tuner can't touch it.
+3. Teams game: the other team calls whether the target is left or right of the needle. A right call is +1, unless the needle hit the 4.
+4. The cover slides open on every phone and the points go up.
+
+- **Two teams** (4+ players, 2+ per team, host assigns or shuffles): Team 2 starts at 1, first to the goal wins (host sets 5 to 20, 10 by default). A team that hits the 4 and is still behind goes again right away. A tie at or past the goal keeps going until a turn ends with the scores apart.
+- **All together** (2+ players): a deck of 7 cards, everyone takes a turn as Tuner, a bullseye scores 3 and adds a card. The total gets a rating at the end.
+- The target only ever goes to the Tuner's phone until the reveal, and the deck order and shuffle seed never leave the host.
+
 ## How a game runs
 
 1. Open PartyBox on the big screen and pick **Host game**. It shows a 6 digit room code.
@@ -81,7 +96,7 @@ Rooms use Supabase Realtime broadcast and need no tables. The `vercel.json` rewr
 |---|---|
 | `npm run dev` | dev server |
 | `npm test` | engine and room unit tests plus a 600 game bot playtest |
-| `npm run e2e` | Playwright end to end tests: Master Master with a host and two phones (deal, private draw, penalty, undo), Bridge Command with five phones (secret roles, a vote, a private discard and enact), and Count Up with three phones holding private hands through a level, a star vote and a mistake. Run `npx playwright install chromium` once first |
+| `npm run e2e` | Playwright end to end tests: Master Master with a host and two phones (deal, private draw, penalty, undo), Bridge Command with five phones (secret roles, a vote, a private discard and enact), Count Up with three phones holding private hands through a level, a star vote and a mistake, and Frequency with two teams of two (private target, dragged needle, left or right call, reveal). Run `npx playwright install chromium` once first |
 | `npm run typecheck` | TypeScript check |
 | `npm run lint` | oxlint |
 | `npm run build` | production build |
@@ -118,6 +133,15 @@ src/
     index.ts                    the game's bundle
     theme.css                   the deep space look
     ui/                         focus, play, vote, mistake and end screens, setup, rules
+  games/frequency/
+    cards.ts                    every spectrum card, left end and right end
+    engine.ts                   pure rules engine: scoring wedges, left or right bonus, catch up, sudden death, co-op deck, hide/reveal for the target
+    engine.test.ts              unit tests for every rule, every wedge boundary and the secret target
+    playtest.test.ts            bots play 600 full games across both modes and 2 to 12 players
+    module.ts                   plugs the engine in, the target goes only to the tuner's phone
+    index.ts                    the game's bundle
+    theme.css                   the hi-fi tuner look
+    ui/                         the dial with its sliding cover and draggable needle, setup, turn screens, reveal, end, rules
   platform/                     shared by every game: rooms, host and phone pages, name form, rules drawer
     room.ts                     host and phone room hooks, per player secrets locked for each phone
     room.test.ts                secrets per player, the host's own view, moves checked by the game
