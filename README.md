@@ -17,6 +17,20 @@ How a round works:
 
 Roles, hands, discards, the draw order, scan results and peeks only ever go to the phone that should see them, and every role is shown to everyone when the game ends.
 
+## Camouflage
+
+A word bluffing game for 3 to 8 players. Every round has a topic card with 16 words and one secret word. Everyone gets the secret word on their phone except the Hider, who only gets the topic.
+
+How a round works:
+
+1. Everyone holds the Hold to peek button to see their card (it covers again on let go) and taps Got it. The round waits for everyone.
+2. Every phone shows the same 4 by 4 topic grid. Going clockwise from the first player, each player says one word out loud and taps Said it. The host can move the turn along. With 7 or 8 players the grid hides once the clues are done.
+3. Everyone votes for one other player. Votes stay hidden until the last one is in. Most votes is accused, and a tie is broken by the first player, only among the tied players.
+4. Wrong player accused: the Hider gets away and scores 2. Hider accused: they get 1 guess at the word on the grid (2 with 3 players). Right is 1 point for the Hider, wrong is 2 points for everyone else.
+5. The word and the Hider are shown to everyone. The Hider goes first next round. First to 5 points wins, or the host picks Free play.
+
+The secret word and who the Hider is never go into the public copy of the game until they're revealed. There are 34 topic cards and none repeats until all have been played.
+
 ## Count Up
 
 **Count Up** is a silent team game for 2 to 4 players. Everyone holds numbered cards from a deck of 1 to 100, and together you have to play them all onto one pile, lowest first, with no talking or signals. Only timing.
@@ -110,6 +124,15 @@ src/
     theme.css                   the starship bridge look, scoped to the game
     index.ts                    the game's bundle
     ui/                         setup, phone screen and rules
+  games/camouflage/
+    engine.ts                   pure rules engine with hide/reveal for the secret word, the Hider and votes
+    engine.test.ts              unit tests for every rule (dealing, secrets, clue order, grid hiding, ties, scoring, winning)
+    playtest.test.ts            bots play 600 full games across 3 to 8 players and check the invariants
+    topics.ts                   all 34 topic cards, 16 words each
+    module.ts                   plugs the engine into the platform
+    theme.css                   the greenhouse sticker look, scoped to the game
+    index.ts                    the game's bundle
+    ui/                         setup, phone screen, shared parts and rules
   games/count-up/
     engine.ts                   pure rules engine: dealing, focus, plays, mistakes, star votes, rewards
     engine.test.ts              unit tests for every rule, races and hidden hands
