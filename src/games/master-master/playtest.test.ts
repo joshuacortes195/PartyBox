@@ -36,7 +36,7 @@ function nextAction(s: GameState, r: () => number): Action | null {
 
   // otherwise the turn moves along
   const cur = s.players[s.turn]
-  if (s.drawn) return { type: 'done', playerId: s.drawn.playerId, targetId: pick(live).id, word: 'pickle' }
+  if (s.drawn) return { type: 'done', playerId: s.drawn.playerId, targetId: pick(live).id }
   return { type: 'draw', playerId: cur.id }
 }
 

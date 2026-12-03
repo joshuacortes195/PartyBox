@@ -8,8 +8,8 @@ export interface CardDef {
   title: string
   text: string
   copies: number
-  // copy cat and echo need the drawer to pick a player (and echo a word)
-  needsTarget?: 'player' | 'player-word'
+  // copy cat and echo need the drawer to pick a player, the word for echo is said out loud
+  needsTarget?: 'player'
 }
 
 // the main draw deck, 15 master + 21 activity + 8 action = 44 cards
@@ -19,7 +19,7 @@ export const MAIN_CARDS: CardDef[] = [
   { key: 'thumb', kind: 'master', copies: 3, title: 'Thumb Master', text: 'At any time, put your thumb on the table. The last player to do the same takes a penalty.' },
   { key: 'question', kind: 'master', copies: 3, title: 'Question Master', text: 'Anyone who answers a question you ask takes a penalty. They can answer with a question or ignore it.' },
   { key: 'copycat', kind: 'master', copies: 3, title: 'Copy Cat Master', needsTarget: 'player', text: 'Pick a player and an action. Every time you do the action, they must copy it or take a penalty.' },
-  { key: 'echo', kind: 'master', copies: 3, title: 'Echo Master', needsTarget: 'player-word', text: 'Pick a player and a word. Every time you say the word, they must repeat it within 3 seconds or take a penalty.' },
+  { key: 'echo', kind: 'master', copies: 3, title: 'Echo Master', needsTarget: 'player', text: 'Pick a player and a word. Every time you say the word, they must repeat it within 3 seconds or take a penalty.' },
 
   // activity cards, the whole table plays
   { key: 'bomb', kind: 'activity', copies: 3, title: 'Bomb', text: 'Draw a penalty.' },

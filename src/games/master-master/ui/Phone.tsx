@@ -123,7 +123,6 @@ function Hud({ game, me, code, act, host }: { game: GameState; me: Player; code:
   const [, setCustom] = useCustomRules()
   const [sheet, setSheet] = useState<null | 'penalty' | 'lost' | 'rules' | 'menu'>(null)
   const [target, setTarget] = useState<string | undefined>()
-  const [word, setWord] = useState('')
   const [written, setWritten] = useState('')
   const [keep, setKeep] = useState(true)
   const [dismissed, setDismissed] = useState(0)
@@ -363,7 +362,7 @@ function Hud({ game, me, code, act, host }: { game: GameState; me: Player; code:
         {/* copy cats and echoes other players pointed at you */}
         {game.players.flatMap((p) => (p.out ? [] : p.masters.filter((m) => m.targetId === me.id).map((m) => ({ by: p.name, m })))).map(({ by, m }) => (
           <div key={m.card.id} className="rounded-xl border-2 border-amber bg-[rgba(224,164,58,0.15)] px-3 py-2 text-sm font-bold">
-            {m.word ? `You're ${by}'s echo. When they say "${m.word}", say it back within 3 seconds.` : `You're ${by}'s copy cat. When they do their action, copy it.`}
+            {m.card.key === 'echo' ? `You're ${by}'s echo.` : `You're ${by}'s copy cat. When they do their action, copy it.`}
           </div>
         ))}
 
@@ -393,19 +392,14 @@ function Hud({ game, me, code, act, host }: { game: GameState; me: Player; code:
             </div>
             <h2 className="m-0 font-serif text-5xl font-extrabold leading-[0.95]">{cardDef.title}</h2>
             <p className="m-0 text-xl font-extrabold leading-snug">{cardDef.text}</p>
-            {/* copy cat and echo need a player, echo needs a word */}
+            {/* copy cat and echo need a player */}
             {cardDef.needsTarget && (
               <div className="flex flex-col gap-2 rounded-xl bg-paper/90 p-3 text-ink">
                 <span className="text-sm font-extrabold">Pick a player</span>
                 <PlayerPicker players={others} selected={target} onPick={setTarget} />
-                {cardDef.needsTarget === 'player-word' && (
-                  <label className="flex flex-col gap-1 text-sm font-extrabold">Your word
-                    <input value={word} onChange={(e) => setWord(e.target.value)} maxLength={40} className="rounded-lg border-2 border-tan bg-white p-3 text-lg font-bold" />
-                  </label>
-                )}
               </div>
             )}
-            <button type="button" disabled={!!cardDef.needsTarget && (!target || (cardDef.needsTarget === 'player-word' && !word.trim()))} onClick={() => { act({ type: 'done', playerId: me.id, targetId: target, word }); setTarget(undefined); setWord('') }} className="rounded-[14px] bg-wood-dark p-4 text-xl font-extrabold text-gold">
+            <button type="button" disabled={!!cardDef.needsTarget && !target} onClick={() => { act({ type: 'done', playerId: me.id, targetId: target }); setTarget(undefined) }} className="rounded-[14px] bg-wood-dark p-4 text-xl font-extrabold text-gold">
               {cardDef.kind === 'master' ? 'Keep it, next turn' : 'Done, next turn'}
             </button>
             {/* lost your own activity, or drew a bomb */}

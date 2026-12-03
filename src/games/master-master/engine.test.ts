@@ -91,10 +91,10 @@ describe('turns', () => {
     expect(s.players[1].masters.map((m) => m.card.key)).toEqual(['thumb'])
   })
 
-  it('echo keeps its target and word, ignores a bad target', () => {
+  it('echo keeps its target, ignores a bad target', () => {
     let s = stack(createGame(cfg()), 'echo')
-    s = run(s, { type: 'draw', playerId: 'riley' }, { type: 'done', playerId: 'riley', targetId: 'casey', word: ' pickle ' })
-    expect(s.players[0].masters[0]).toMatchObject({ targetId: 'casey', word: 'pickle' })
+    s = run(s, { type: 'draw', playerId: 'riley' }, { type: 'done', playerId: 'riley', targetId: 'casey' })
+    expect(s.players[0].masters[0]).toMatchObject({ targetId: 'casey' })
     s = stack(s, 'copycat')
     s = run(s, { type: 'draw', playerId: 'sam' }, { type: 'done', playerId: 'sam', targetId: 'sam' })
     expect(s.players[1].masters[0].targetId).toBeUndefined()

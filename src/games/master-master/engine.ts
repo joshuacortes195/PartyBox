@@ -19,7 +19,7 @@ export interface RuleCard {
   written?: string
 }
 
-export interface HeldMaster { card: MainCard; targetId?: string; word?: string }
+export interface HeldMaster { card: MainCard; targetId?: string }
 
 export interface Player {
   id: string
@@ -76,7 +76,7 @@ export interface GameConfig {
 
 export type Action =
   | { type: 'draw'; playerId: string }
-  | { type: 'done'; playerId: string; targetId?: string; word?: string }
+  | { type: 'done'; playerId: string; targetId?: string }
   | { type: 'penalty'; playerId: string }
   | { type: 'pass'; playerId: string; targetId: string }
   | { type: 'swap'; playerId: string; slot: 0 | 1 }
@@ -278,7 +278,7 @@ export function reduce(s: GameState, a: Action): GameState {
         // copy cat and echo need a living target that isn't the drawer
         const target = a.targetId ? playerById(s, a.targetId) : undefined
         const validTarget = target && !target.out && target.id !== a.playerId ? target.id : undefined
-        const held: HeldMaster = { card, targetId: def.needsTarget ? validTarget : undefined, word: def.needsTarget === 'player-word' ? a.word?.trim().slice(0, 40) || undefined : undefined }
+        const held: HeldMaster = { card, targetId: def.needsTarget ? validTarget : undefined }
         next = updatePlayer(next, a.playerId, (p) => ({ ...p, masters: [...p.masters, held] }))
       } else {
         next.discard = [...next.discard, card]
