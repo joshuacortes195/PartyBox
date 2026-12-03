@@ -6,24 +6,14 @@ import { newId, prettyCode } from '../../../lib/storage'
 import { CARD_BY_KEY, PENALTY_TEXT } from '../cards'
 import { choiceFor, currentPlayer, playerById, ruleText } from '../engine'
 import type { Action, GameState, Player } from '../engine'
-import type { Snapshot } from '../room'
+import type { HostTools, View } from '../../../platform/types'
 import { useCustomRules } from '../settings'
 import RuleArt from './RuleArt'
 import RulesContent from './RulesContent'
 import { useSoundOn, useSoundOnChange } from '../../../lib/sound'
 import { useWakeLock } from '../../../lib/screen'
 
-// the extra buttons only the host gets
-export interface HostTools {
-  canUndo: boolean
-  undo: () => void
-  skip: () => void
-  remove: (id: string) => void
-  playAgain: () => void
-  toSetup: () => void
-}
-
-interface Props { me: string; code: string; snap: Snapshot | null; act: (a: Action) => void; host?: HostTools }
+interface Props { me: string; code: string; snap: View<GameState> | null; act: (a: Action) => void; host?: HostTools }
 
 // colors for each card type on the private card
 const KIND_STYLE = {

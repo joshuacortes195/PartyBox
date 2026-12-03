@@ -63,7 +63,7 @@ export default function Home() {
                     <Link to={`/games/${g.id}/host`} className="flex-1 rounded-[14px] bg-chalk p-3.5 text-center font-bold text-night no-underline">Host game</Link>
                     <Link to={`/games/${g.id}/rules`} className="flex-1 rounded-[14px] border border-night-edge p-3.5 text-center font-bold text-chalk no-underline">Rules</Link>
                   </div>
-                  <Link to={`/games/${g.id}/settings`} className="self-start text-sm font-medium text-fog underline underline-offset-4">Custom rules and settings</Link>
+                  {g.settings && <Link to={`/games/${g.id}/settings`} className="self-start text-sm font-medium text-fog underline underline-offset-4">Custom rules and settings</Link>}
                 </div>
               </article>
             ))}

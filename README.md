@@ -71,10 +71,14 @@ src/
     engine.ts                   pure rules engine, (state, action) => state
     engine.test.ts              unit tests for every rule
     playtest.test.ts            bots play 600 full games and check the game never breaks
-    room.ts                     host and phone room hooks, card locking
+    module.ts                   plugs the engine into the platform: who can move, what stays private
+    index.ts                    the game's bundle (engine, setup, phone screen, rules page)
     room.test.ts                who can act, what phones see, the card lock
     settings.ts                 custom rules and hosting defaults
-    ui/                         table, phone, setup, rules, settings screens
+    ui/                         phone, setup, rules, settings screens
+  platform/                     shared by every game: rooms, host and phone pages, name form, rules drawer
+    room.ts                     host and phone room hooks, per player secrets locked for each phone
+    room.test.ts                secrets per player, the host's own view, moves checked by the game
   net/                          room channel, supabase client (loaded on demand), card encryption, auth, cloud sync
   lib/                          storage helpers and sound effects
   pages/                        PartyBox home, join and account pages
@@ -82,7 +86,7 @@ supabase/migrations/            tables and row level security for accounts
 e2e/                            Playwright end to end test
 ```
 
-Adding a game means a new folder under `src/games/`, an entry in `registry.ts` and its routes.
+Adding a game means a new folder under `src/games/` and one entry in `registry.ts`. The folder exports a bundle: a pure engine (`create`, `reduce`, and `hide`/`reveal` for anything private), a setup screen, a phone screen and a rules page. The platform handles the room code, seats, syncing, locking each player's secrets for their own phone, host tools and the routes `/games/<id>/host`, `/games/<id>/rules` and `/play/<code>`.
 
 ## Tech
 

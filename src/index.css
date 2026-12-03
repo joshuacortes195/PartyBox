@@ -117,3 +117,8 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 /* the table screen grows on big tvs so it reads from across the room */
 @media (min-width: 1700px) and (min-height: 950px) { .tv-scale { zoom: 1.25; min-height: calc(100vh / 1.25) } }
 @media (min-width: 2300px) and (min-height: 1250px) { .tv-scale { zoom: 1.6; min-height: calc(100vh / 1.6) } }
+
+/* shared: the rules panel sliding in from the right */
+@keyframes pb-slide-in { 0% { transform: translateX(100%) } 100% { transform: none } }
+.anim-slide-in { animation: pb-slide-in .28s cubic-bezier(.2,.8,.2,1) both }
+@media (prefers-reduced-motion: reduce) { .anim-slide-in { animation: none } }

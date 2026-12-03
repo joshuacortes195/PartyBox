@@ -4,14 +4,20 @@ import { describe, expect, it } from 'vitest'
 import { seal, sharedKey, unseal } from '../../net/crypto'
 import type { KeyPair } from '../../net/crypto'
 import { createGame } from './engine'
-import { applyMsg, publicGame } from './room'
-import type { HostData } from './room'
+import { applyMsg as apply } from '../../platform/room'
+import type { HostData } from '../../platform/room'
+import type { Msg } from '../../net/channel'
+import type { GameConfig, GameState } from './engine'
+import { masterMaster, publicGame } from './module'
+
+type MMHost = HostData<GameState, Omit<GameConfig, 'seed'>>
+const applyMsg = (h: MMHost, m: Msg) => apply(masterMaster, h, m)
 
 // a host sitting in setup with nobody joined yet
-const empty = (): HostData => ({ code: '123456', lobby: [], game: null, history: [], lastConfig: null })
+const empty = (): MMHost => ({ code: '123456', lobby: [], game: null, history: [], lastConfig: null })
 
 // a host with a game going between three players
-const playing = (): HostData => {
+const playing = (): MMHost => {
   const lobby = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }]
   return { ...empty(), lobby, game: createGame({ players: lobby, mode: 'elimination', limit: 7, firstPlayerId: 'a', seed: 7 }) }
 }

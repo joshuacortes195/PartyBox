@@ -5,7 +5,7 @@ import { Link } from 'react-router'
 import { prettyCode } from '../../../lib/storage'
 import { buildRuleDeck } from '../engine'
 import type { GameConfig, Mode } from '../engine'
-import type { LobbyPlayer } from '../room'
+import type { LobbyPlayer } from '../../../platform/types'
 import { useCustomRules, useHostDefaults } from '../settings'
 import RuleArt from './RuleArt'
 

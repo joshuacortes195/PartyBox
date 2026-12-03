@@ -1,11 +1,17 @@
 // every game in partybox, adding a game means one folder plus one entry here
 
+import type { GameBundle } from '../platform/types'
+
 export interface GameEntry {
   id: string
   name: string
   tagline: string
   players: string
   minutes: number
+  // whether the game has its own settings page
+  settings?: boolean
+  // pulls in the game's code only when it's opened
+  load: () => Promise<{ default: GameBundle }>
 }
 
 export const GAMES: GameEntry[] = [
@@ -15,5 +21,7 @@ export const GAMES: GameEntry[] = [
     tagline: 'Draw a card, grab a power, follow the rules. Last one to react takes the penalty.',
     players: '3 to 10 players',
     minutes: 30,
+    settings: true,
+    load: () => import('./master-master'),
   },
 ]
