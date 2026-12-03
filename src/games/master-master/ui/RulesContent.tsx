@@ -26,7 +26,7 @@ export default function RulesContent({ limit = 7 }: Props) {
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="flex flex-col gap-2 rounded-xl bg-amber p-4">
             <h3 className="m-0 font-serif text-2xl font-extrabold">Master</h3>
-            <p className="m-0 font-bold leading-normal">You keep it for the rest of the game and can use it any time. {names('master')}.</p>
+            <p className="m-0 font-bold leading-normal">You keep it for the rest of the game and can use it any time. You can only hold one of each. Draw one you already have and you draw again. {names('master')}.</p>
           </div>
           <div className="flex flex-col gap-2 rounded-xl bg-forest p-4 text-cream">
             <h3 className="m-0 font-serif text-2xl font-extrabold">Activity</h3>

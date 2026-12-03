@@ -14,7 +14,7 @@ export interface CardDef {
 
 // the main draw deck, 15 master + 21 activity + 8 action = 44 cards
 export const MAIN_CARDS: CardDef[] = [
-  // master cards, kept for the whole game
+  // master cards, kept for the whole game, and nobody can hold two of the same one
   { key: 'master-master', kind: 'master', copies: 3, title: 'Master Master', text: 'At any time, call Master Master. Everyone puts both hands on their head. The last player to do it draws a personal rule that only they follow.' },
   { key: 'thumb', kind: 'master', copies: 3, title: 'Thumb Master', text: 'At any time, put your thumb on the table. The last player to do the same takes a penalty.' },
   { key: 'question', kind: 'master', copies: 3, title: 'Question Master', text: 'Anyone who answers a question you ask takes a penalty. They can answer with a question or ignore it.' },
@@ -53,7 +53,7 @@ export const PENALTY_TEXT: Record<PenaltyKind, { title: string; text: string }> 
 }
 
 // which little animated picture a rule gets on the table
-export type ArtKey = 'slap' | 'clap' | 'no-name' | 'no-word' | 'stand' | 'raise-hand' | 'no-face' | 'no-point' | 'no-arms' | 'one-hand' | 'phone-tap' | 'blank' | 'custom'
+export type ArtKey = 'slap' | 'clap' | 'no-name' | 'no-word' | 'stand' | 'raise-hand' | 'no-face' | 'no-point' | 'no-arms' | 'no-teeth' | 'one-hand' | 'phone-tap' | 'blank' | 'custom'
 
 export interface RuleDef {
   key: string
@@ -63,12 +63,13 @@ export interface RuleDef {
   word?: string
 }
 
-// the 18 standard master rules, plain wording only
+// the 19 standard master rules, plain wording only
 export const STANDARD_RULES: RuleDef[] = [
   { key: 'slap-before-draw', text: 'Slap the table before drawing a card.', art: 'slap' },
   { key: 'no-first-names', text: 'You cannot refer to anyone by their first name.', art: 'no-name' },
   { key: 'no-pointing', text: 'You cannot point with your fingers.', art: 'no-point' },
-  { key: 'no-yes-no', text: 'You cannot say "yes" or "no".', art: 'no-word', word: 'yes / no' },
+  { key: 'no-yes', text: 'You cannot say "yes".', art: 'no-word', word: 'yes' },
+  { key: 'no-no', text: 'You cannot say "no".', art: 'no-word', word: 'no' },
   { key: 'stand-on-turn', text: 'You must stand up when it is your turn.', art: 'stand' },
   { key: 'no-crossed-arms', text: 'You cannot cross your arms.', art: 'no-arms' },
   { key: 'no-face', text: 'You cannot touch your face.', art: 'no-face' },
@@ -81,7 +82,7 @@ export const STANDARD_RULES: RuleDef[] = [
   { key: 'no-phone-word', text: 'You cannot say the word "phone".', art: 'no-word', word: 'phone' },
   { key: 'no-what', text: 'You cannot say "what".', art: 'no-word', word: 'what' },
   { key: 'left-hand-draw', text: 'You must tap Draw with your left hand.', art: 'phone-tap' },
-  { key: 'no-laughing', text: 'You cannot laugh.', art: 'no-word', word: 'ha ha' },
+  { key: 'no-teeth', text: 'You cannot show your teeth.', art: 'no-teeth' },
   { key: 'clap-before-turn', text: 'You must clap once before your turn.', art: 'clap' },
 ]
 

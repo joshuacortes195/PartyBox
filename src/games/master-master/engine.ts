@@ -247,14 +247,25 @@ export function reduce(s: GameState, a: Action): GameState {
     case 'draw': {
       if (s.drawn || currentPlayer(s).id !== a.playerId) return s
       let { drawPile, discard, seed } = s
-      // elimination mode reshuffles the activity and action discards when the deck runs dry
-      if (drawPile.length === 0) {
-        if (s.mode === 'fewest' || discard.length === 0) return s
-        ;[drawPile, seed] = shuffle(discard, seed)
-        discard = []
+      // nobody holds two of the same master, so a copy you already have is set aside and you draw again
+      const held = new Set(actor.masters.map((m) => m.card.key))
+      const isDupe = (c: MainCard) => CARD_BY_KEY[c.key].kind === 'master' && held.has(c.key)
+      let tries = drawPile.length + discard.length + 1
+      while (tries-- > 0) {
+        // elimination mode reshuffles the discards when the deck runs dry
+        if (drawPile.length === 0) {
+          if (s.mode === 'fewest' || discard.length === 0) break
+          ;[drawPile, seed] = shuffle(discard, seed)
+          discard = []
+        }
+        const [card, ...rest] = drawPile
+        if (!isDupe(card)) return { ...s, drawPile: rest, discard, seed, drawn: { playerId: a.playerId, card }, seq: s.seq + 1 }
+        drawPile = rest
+        discard = [...discard, card]
       }
-      const [card, ...rest] = drawPile
-      return { ...s, drawPile: rest, discard, seed, drawn: { playerId: a.playerId, card }, seq: s.seq + 1 }
+      // only copies of their own masters were left, fewest mode ends there
+      const next = { ...s, drawPile, discard, seed, seq: s.seq + 1 }
+      return s.mode === 'fewest' && drawPile.length === 0 ? { ...next, winners: fewestWinners(next) } : next
     }
 
     // drawer is done with their card, masters are kept and the rest get discarded

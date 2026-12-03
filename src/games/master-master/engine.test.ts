@@ -50,7 +50,7 @@ describe('decks', () => {
     const s = createGame(cfg({ limit: 10 }))
     expect(s.rules.every((r) => !r.blank)).toBe(true)
     expect(s.penaltyPile).toHaveLength(50)
-    expect(s.rulePile).toHaveLength(18)
+    expect(s.rulePile).toHaveLength(19)
     expect(s.players[s.turn].id).toBe('riley')
   })
 
@@ -81,7 +81,7 @@ describe('turns', () => {
     expect(s.players[s.turn].id).toBe('sam')
   })
 
-  it('masters are kept and duplicates stack', () => {
+  it('masters are kept, and two players can hold the same one', () => {
     let s = stack(createGame(cfg()), 'thumb')
     s = run(s, { type: 'draw', playerId: 'riley' }, { type: 'done', playerId: 'riley' })
     // sam draws a thumb too, riley keeps theirs
@@ -107,6 +107,36 @@ describe('turns', () => {
     expect(s.players[1].out).toBe(true)
     s = run(s, { type: 'draw', playerId: 'riley' }, { type: 'done', playerId: 'riley' })
     expect(s.players[s.turn].id).toBe('alex')
+  })
+})
+
+describe('no duplicate masters', () => {
+  it('a master you already hold is set aside and you draw the next card', () => {
+    let s = stack(createGame(cfg()), 'thumb')
+    s = run(s, { type: 'draw', playerId: 'riley' }, { type: 'done', playerId: 'riley' })
+    // back around to riley with another thumb on top, then sky high
+    s = { ...s, turn: 0 }
+    s = stack(stack(s, 'sky-high'), 'thumb')
+    s = run(s, { type: 'draw', playerId: 'riley' })
+    expect(s.drawn?.card.key).toBe('sky-high')
+    expect(s.discard.map((c) => c.key)).toContain('thumb')
+    expect(s.players[0].masters).toHaveLength(1)
+  })
+
+  it('other players can still draw a master someone else holds', () => {
+    let s = stack(createGame(cfg()), 'thumb')
+    s = run(s, { type: 'draw', playerId: 'riley' }, { type: 'done', playerId: 'riley' })
+    s = stack(s, 'thumb')
+    s = run(s, { type: 'draw', playerId: 'sam' })
+    expect(s.drawn?.card.key).toBe('thumb')
+  })
+
+  it('fewest mode ends if only copies of your own masters are left', () => {
+    let s = createGame(cfg({ mode: 'fewest' }))
+    s = { ...s, players: s.players.map((p, i) => (i === 0 ? { ...p, masters: [{ card: { id: 'thumb-1', key: 'thumb' } }] } : p)), drawPile: [{ id: 'thumb-2', key: 'thumb' }] }
+    s = run(s, { type: 'draw', playerId: 'riley' })
+    expect(s.drawn).toBeNull()
+    expect(s.winners).not.toBeNull()
   })
 })
 

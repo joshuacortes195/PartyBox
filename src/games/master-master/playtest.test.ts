@@ -53,8 +53,12 @@ function check(s: GameState, ruleTotal: number) {
     expect(s.personal?.playerId).not.toBe(p.id)
   }
   if (!s.winners) expect(s.players[s.turn].out).toBe(false)
-  // counts never go negative
-  for (const p of s.players) expect(p.penalties).toBeGreaterThanOrEqual(0)
+  // counts never go negative, and nobody holds two of the same master
+  for (const p of s.players) {
+    expect(p.penalties).toBeGreaterThanOrEqual(0)
+    const keys = p.masters.map((m) => m.card.key)
+    expect(new Set(keys).size).toBe(keys.length)
+  }
 }
 
 describe('bot playtest', () => {

@@ -10,7 +10,7 @@ const line = '#3a2618'
 
 export default function RuleArt({ art, word, className = '' }: Props) {
   // background tint per kind of picture
-  const bg = art === 'no-word' || art === 'no-name' ? '#dfe7d6' : art === 'no-face' || art === 'no-point' || art === 'no-arms' ? '#f3d4c8' : art === 'custom' || art === 'blank' ? '#e7dcc6' : '#f3d9a4'
+  const bg = art === 'no-word' || art === 'no-name' ? '#dfe7d6' : art === 'no-face' || art === 'no-point' || art === 'no-arms' || art === 'no-teeth' ? '#f3d4c8' : art === 'custom' || art === 'blank' ? '#e7dcc6' : '#f3d9a4'
   return (
     <svg viewBox="0 0 96 80" className={`shrink-0 rounded-[10px] ${className}`} style={{ background: bg }} role="img" aria-label={label(art, word)}>
       {picture(art, word)}
@@ -29,6 +29,7 @@ function label(art: ArtKey, word?: string) {
     case 'no-face': return 'A hand reaching for a face, crossed out'
     case 'no-point': return 'A pointing finger, crossed out'
     case 'no-arms': return 'Crossed arms, crossed out'
+    case 'no-teeth': return 'A grin showing teeth, crossed out'
     case 'clap': return 'Two hands clapping'
     case 'phone-tap': return 'A left hand tapping a phone'
     case 'one-hand': return 'One hand on the table'
@@ -144,6 +145,20 @@ function picture(art: ArtKey, word?: string) {
           <rect x="34" y="14" width="28" height="52" rx="10" fill="#2f4a33" />
           <rect x="20" y="36" width="56" height="10" rx="5" fill={skin} stroke={line} strokeWidth="2.5" transform="rotate(12 48 41)" />
           <rect x="20" y="36" width="56" height="10" rx="5" fill={skin} stroke={line} strokeWidth="2.5" transform="rotate(-12 48 41)" />
+          <NoSign />
+        </>
+      )
+
+    // a big grin showing teeth, crossed out
+    case 'no-teeth':
+      return (
+        <>
+          <circle cx="48" cy="40" r="24" fill={skin} stroke={line} strokeWidth="2.5" />
+          <circle cx="39" cy="33" r="2.5" fill={line} /><circle cx="57" cy="33" r="2.5" fill={line} />
+          <g className="art-press">
+            <path d="M34 44 h28 q0 12 -14 12 q-14 0 -14 -12 z" fill="#fffaf0" stroke={line} strokeWidth="2.5" strokeLinejoin="round" />
+            <path d="M41 44 v6 M48 44 v7 M55 44 v6" stroke={line} strokeWidth="1.8" />
+          </g>
           <NoSign />
         </>
       )
