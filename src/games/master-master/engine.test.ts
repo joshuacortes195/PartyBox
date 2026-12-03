@@ -39,7 +39,7 @@ describe('decks', () => {
     expect(deck.filter((k) => k === 'bonus').length).toBeGreaterThan(deck.filter((k) => k === 'lucky').length)
   })
 
-  it('rule deck has 19 standard, 2 blanks and the custom rules', () => {
+  it('rule deck has 18 standard, 2 blanks and the custom rules', () => {
     const deck = buildRuleDeck([{ id: 'a', text: 'Talk like a pirate.' }])
     expect(deck).toHaveLength(STANDARD_RULES.length + 2 + 1)
     expect(deck.filter((r) => r.blank)).toHaveLength(2)
@@ -50,7 +50,7 @@ describe('decks', () => {
     const s = createGame(cfg({ limit: 10 }))
     expect(s.rules.every((r) => !r.blank)).toBe(true)
     expect(s.penaltyPile).toHaveLength(50)
-    expect(s.rulePile).toHaveLength(19)
+    expect(s.rulePile).toHaveLength(18)
     expect(s.players[s.turn].id).toBe('riley')
   })
 

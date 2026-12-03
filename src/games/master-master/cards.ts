@@ -27,7 +27,7 @@ export const MAIN_CARDS: CardDef[] = [
   { key: 'action-chain', kind: 'activity', copies: 3, title: 'Action Chain', text: 'Do an action. Going clockwise, each player repeats every action so far in order and adds one. The first player to get it wrong takes a penalty.' },
   { key: 'name-game', kind: 'activity', copies: 3, title: 'Name Game', text: "Say a famous person's full name. The next player names a famous person whose first name starts with the first letter of the last name. The first player to stall or get it wrong takes a penalty." },
   { key: 'rhyme-time', kind: 'activity', copies: 3, title: 'Rhyme Time', text: 'Pick a word. Going clockwise, each player says a new word that rhymes with it. The first player to repeat or miss takes a penalty.' },
-  { key: 'rps', kind: 'activity', copies: 3, title: 'Rock Paper Scissors', text: 'Pick two players. You can be one of them. Best of three. The loser takes a penalty.' },
+  { key: 'rps', kind: 'activity', copies: 3, title: 'Rock Paper Scissors', text: 'Pick another player. Best of three. The loser draws a penalty.' },
   { key: 'story-time', kind: 'activity', copies: 3, title: 'Story Time', text: 'Say one word to start a story. Going clockwise, each player repeats the whole story and adds one word. The first player to get it wrong takes a penalty.' },
 
   // action cards, last one to do it loses
@@ -63,7 +63,7 @@ export interface RuleDef {
   word?: string
 }
 
-// the 19 standard master rules, plain wording only
+// the 18 standard master rules, plain wording only
 export const STANDARD_RULES: RuleDef[] = [
   { key: 'slap-before-draw', text: 'Slap the table before drawing a card.', art: 'slap' },
   { key: 'no-first-names', text: 'You cannot refer to anyone by their first name.', art: 'no-name' },
@@ -78,7 +78,6 @@ export const STANDARD_RULES: RuleDef[] = [
   { key: 'raise-hand', text: 'You must raise your hand before speaking.', art: 'raise-hand' },
   { key: 'no-numbers', text: 'You cannot say a number out loud.', art: 'no-word', word: '1 2 3' },
   { key: 'hand-on-table', text: 'You must keep one hand on the table.', art: 'one-hand' },
-  { key: 'no-swearing', text: 'You cannot swear.', art: 'no-word', word: '#@!' },
   { key: 'no-phone-word', text: 'You cannot say the word "phone".', art: 'no-word', word: 'phone' },
   { key: 'no-what', text: 'You cannot say "what".', art: 'no-word', word: 'what' },
   { key: 'left-hand-draw', text: 'You must tap Draw with your left hand.', art: 'phone-tap' },
