@@ -56,4 +56,12 @@ export const GAMES: GameEntry[] = [
     minutes: 20,
     load: () => import('./secret-names'),
   },
+  {
+    id: 'camouflage',
+    name: 'Camouflage',
+    tagline: 'Everyone knows the secret word except the Hider. One word clues, then vote on who is bluffing.',
+    players: '3 to 8 players',
+    minutes: 15,
+    load: () => import('./camouflage'),
+  },
 ]

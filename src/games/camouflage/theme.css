@@ -1,0 +1,61 @@
+/* the greenhouse sticker look, everything scoped under .cm-root so other games are untouched */
+
+/* mint ground, deep ink text and the round body font for every camouflage screen */
+.cm-root {
+  font-family: 'Nunito', system-ui, sans-serif;
+  background-color: #e6f4e2;
+  color: #12301f;
+}
+
+/* links in the greenhouse colors */
+.cm-root a { color: #0f5132 }
+.cm-root a:hover { color: #06301d }
+
+/* thick focus ring so keyboard users can always see where they are */
+.cm-root :focus-visible, .cm-drawer :focus-visible { outline: 3px solid #0f5132; outline-offset: 3px }
+
+/* the chunky display font for titles and big words */
+.cm-display { font-family: 'Titan One', 'Nunito', sans-serif; font-weight: 400 }
+
+/* white letters with an ink outline, like a cut out sticker */
+.cm-outline { color: #fff; -webkit-text-stroke: 1.5px #12301f; paint-order: stroke fill; text-shadow: 3px 3px 0 #12301f }
+
+/* the big secret word, leaf green with an ink outline */
+.cm-word { color: #5fa35a; -webkit-text-stroke: 2px #12301f; paint-order: stroke fill }
+
+/* a sticker card: white, thick ink border, hard offset shadow */
+.cm-sticker { background: #fff; border: 4px solid #12301f; border-radius: 28px; box-shadow: 8px 8px 0 #12301f }
+
+/* smaller sticker for lists and side notes */
+.cm-chip { border: 3px solid #12301f; border-radius: 20px; box-shadow: 4px 4px 0 #12301f }
+
+/* big rounded buttons that sit on a solid drop and press down when tapped */
+.cm-btn {
+  font-family: 'Titan One', 'Nunito', sans-serif;
+  font-weight: 400;
+  border: 4px solid #12301f;
+  border-radius: 999px;
+  box-shadow: 0 6px 0 #12301f;
+  transition: transform .08s ease, box-shadow .08s ease;
+}
+.cm-btn:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 2px 0 #12301f }
+.cm-btn:disabled { background: #c3e2bd; color: #12301f; box-shadow: 0 3px 0 #5fa35a; border-color: #5fa35a; cursor: not-allowed }
+
+/* deep green main button and white second button */
+.cm-go { background: #0f5132; color: #fff }
+.cm-light { background: #fff; color: #12301f }
+
+/* holding the peek button must not select text or pop the long press menu */
+.cm-hold { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none }
+
+/* the rules drawer in the greenhouse colors */
+.cm-drawer { font-family: 'Nunito', system-ui, sans-serif; background: #e6f4e2; color: #12301f }
+
+/* stickers slap down into place when a new step starts */
+@keyframes cm-slap { 0% { transform: scale(.92) rotate(var(--cm-tilt, 0deg)); opacity: 0 } 100% { transform: rotate(var(--cm-tilt, 0deg)); opacity: 1 } }
+.cm-in { animation: cm-slap .28s cubic-bezier(.2, .9, .3, 1.2) both }
+
+@media (prefers-reduced-motion: reduce) {
+  .cm-in { animation: none }
+  .cm-btn { transition: none }
+}
