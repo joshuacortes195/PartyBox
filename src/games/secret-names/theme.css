@@ -1,0 +1,37 @@
+/* the field radio look, everything scoped under .sn-root so other games are untouched */
+
+/* olive background, font and text color for every secret names screen */
+.sn-root {
+  font-family: 'Barlow', system-ui, sans-serif;
+  background: #2f3524;
+  color: #f1eedf;
+}
+
+/* headings and big numbers in the stencil style font */
+.sn-root .sn-head, .sn-drawer .sn-head { font-family: 'Oswald', 'Barlow', sans-serif }
+
+/* links in the squad orange */
+.sn-root a, .sn-drawer a { color: #ff7a1a }
+.sn-root a:hover, .sn-drawer a:hover { color: #ffa45c }
+
+/* focus ring that shows on the olive and on the light cards */
+.sn-root :focus-visible, .sn-drawer :focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px }
+
+/* the rules drawer in the field radio colors */
+.sn-drawer { font-family: 'Barlow', system-ui, sans-serif; background: #1d2116; color: #f1eedf }
+
+/* panels fade up into place when a new step starts */
+@keyframes sn-in { 0% { transform: translateY(12px); opacity: 0 } 100% { transform: none; opacity: 1 } }
+.sn-in { animation: sn-in .28s cubic-bezier(.2, .8, .2, 1) both }
+
+/* a card flips in when it gets turned over */
+@keyframes sn-flip { 0% { transform: rotateX(80deg) } 100% { transform: none } }
+.sn-flip { animation: sn-flip .4s cubic-bezier(.2, .8, .2, 1) both }
+
+/* toasts slide down from the top */
+@keyframes sn-toast { 0% { transform: translateY(-20px); opacity: 0 } 100% { transform: none; opacity: 1 } }
+.sn-toast { animation: sn-toast .25s ease-out both }
+
+@media (prefers-reduced-motion: reduce) {
+  .sn-in, .sn-flip, .sn-toast { animation: none }
+}

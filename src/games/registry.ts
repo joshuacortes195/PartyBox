@@ -40,4 +40,12 @@ export const GAMES: GameEntry[] = [
     minutes: 45,
     load: () => import('./bridge-command'),
   },
+  {
+    id: 'secret-names',
+    name: 'Secret Names',
+    tagline: 'Two squads, 25 words. Your Clue giver sends one word and a number. Find all your words and stay off the Trap.',
+    players: '4 to 12 players',
+    minutes: 20,
+    load: () => import('./secret-names'),
+  },
 ]
