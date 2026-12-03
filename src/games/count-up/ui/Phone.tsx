@@ -1,4 +1,4 @@
-// every player's phone, the host's included: focus, the pile, your hand, star votes and the end
+// every player's phone, the host's included: focus, the pile, your hand, mistakes and the end
 
 import { useRef, useState } from 'react'
 import { Link } from 'react-router'
@@ -7,8 +7,8 @@ import { useSoundOn, useSoundOnChange } from '../../../lib/sound'
 import { useWakeLock } from '../../../lib/screen'
 import RulesDrawer from '../../../platform/RulesDrawer'
 import type { HostTools, ScreenProps } from '../../../platform/types'
-import { REWARDS, playerById } from '../engine'
-import type { Action, GameState, Player, Thrown } from '../engine'
+import { playerById } from '../engine'
+import type { Action, GameState, Held, Player } from '../engine'
 import RulesContent from './RulesContent'
 import { Panel, Space } from './Space'
 
@@ -54,7 +54,7 @@ const Waiting = ({ text }: { text: string }) => (
 // the three numbers at the top of every game screen
 const Stats = ({ game }: { game: GameState }) => (
   <div className="flex gap-2">
-    {[['Level', `${game.level} / ${game.lastLevel}`], ['Lives', game.lives], ['Stars', game.stars]].map(([k, v]) => (
+    {[['Level', `${game.level} / ${game.lastLevel}`], ['Tries this level', game.levelMistakes + 1], ['Mistakes', game.mistakes]].map(([k, v]) => (
       <Panel key={k} className="flex-1 px-2.5 py-2">
         <div className="text-xs text-[#9db8ff]">{k}</div>
         <div key={String(v)} className="anim-pop text-2xl font-extrabold">{v}</div>
@@ -66,30 +66,21 @@ const Stats = ({ game }: { game: GameState }) => (
 // someone's name as this phone says it
 const nameOf = (game: GameState, id: string, me: string) => (id === me ? 'You' : playerById(game, id)?.name ?? 'Someone')
 
-// thrown out cards, grouped by who held them
-function ThrownList({ game, thrown, me }: { game: GameState; thrown: Thrown[]; me: string }) {
-  const owners = game.players.filter((p) => thrown.some((t) => t.playerId === p.id))
+// the lower cards that were still out, grouped by who held them
+function LowerList({ game, lower, me }: { game: GameState; lower: Held[]; me: string }) {
+  const owners = game.players.filter((p) => lower.some((t) => t.playerId === p.id))
   return (
     <div className="flex flex-col gap-2">
       {owners.map((p) => (
         <div key={p.id} className="flex flex-wrap items-center gap-2">
           <span className="min-w-14 text-sm font-bold">{p.id === me ? 'Yours' : p.name}</span>
-          {thrown.filter((t) => t.playerId === p.id).map((t) => (
-            <span key={t.card} className="rounded-lg border-2 border-dashed border-current px-2.5 py-0.5 text-xl font-extrabold line-through">{t.card}</span>
+          {lower.filter((t) => t.playerId === p.id).map((t) => (
+            <span key={t.card} className="rounded-lg border-2 border-dashed border-current px-2.5 py-0.5 text-xl font-extrabold">{t.card}</span>
           ))}
         </div>
       ))}
     </div>
   )
-}
-
-// what the last level gave you, shown on the next level's focus screen
-function rewardText(game: GameState) {
-  const c = game.cleared
-  if (!c) return null
-  if (!c.reward) return `Level ${c.level} cleared.`
-  if (!c.gained) return `Level ${c.level} cleared. You already hold the most ${c.reward === 'star' ? 'stars (3)' : 'lives (5)'}, so no extra ${c.reward}.`
-  return `Level ${c.level} cleared. Plus 1 ${c.reward}.`
 }
 
 // your cards behind a cover, so a neighbour glancing over doesn't see them
@@ -130,35 +121,6 @@ function Hand({ me, shown, setShown, canPlay, onPlay, paused }: { me: Player; sh
   )
 }
 
-// the star vote banner, everyone sees who agreed
-function VoteBanner({ game, me, act }: { game: GameState; me: string; act: (a: Action) => void }) {
-  const vote = game.vote!
-  const mine = vote.agreed.includes(me)
-  return (
-    <div role="region" aria-label="Star vote" className="anim-rise flex flex-col gap-2.5 rounded-2xl bg-[#ffd166] p-4 text-[#050816]">
-      <div className="flex items-center gap-2.5">
-        <svg width="30" height="30" viewBox="0 0 34 34" aria-hidden="true"><path d="M17 2 L21 13 L32 17 L21 21 L17 32 L13 21 L2 17 L13 13 Z" fill="#050816" /></svg>
-        <span className="text-[22px] font-extrabold leading-tight">{vote.by === me ? 'You asked to use a star' : `${nameOf(game, vote.by, me)} wants to use a star`}</span>
-      </div>
-      <span className="text-[15px] leading-snug">If everyone agrees, every player throws out their lowest card face up. No life lost. Play is paused.</span>
-      <div className="flex flex-wrap gap-1.5 text-sm font-bold">
-        {game.players.map((p) => {
-          const yes = vote.agreed.includes(p.id)
-          return <span key={p.id} className={`rounded-xl px-2.5 py-1 ${yes ? 'bg-[#050816] text-[#ffd166]' : 'border border-[#050816]'}`}>{p.id === me ? 'You' : p.name}: {yes ? 'agrees' : 'waiting'}</span>
-        })}
-      </div>
-      {mine ? (
-        <span className="text-[15px] font-bold">Waiting for the others.</span>
-      ) : (
-        <div className="flex gap-2.5">
-          <button type="button" onClick={() => act({ type: 'vote', agree: true })} className="min-h-[52px] flex-1 rounded-xl bg-[#050816] text-[17px] font-bold text-[#ffd166]">Agree</button>
-          <button type="button" onClick={() => act({ type: 'vote', agree: false })} className="min-h-[52px] flex-1 rounded-xl border-2 border-[#050816] text-[17px] font-bold">Not now</button>
-        </div>
-      )}
-    </div>
-  )
-}
-
 function Table({ game, me, code, act, host }: { game: GameState; me: Player; code: string; act: (a: Action) => void; host?: HostTools }) {
   const [rules, setRules] = useState(false)
   const [menu, setMenu] = useState(false)
@@ -167,14 +129,14 @@ function Table({ game, me, code, act, host }: { game: GameState; me: Player; cod
   const [soundOn, setSoundOn] = useSoundOn()
   // when this phone last played, so a double tap doesn't throw a second card
   const lastTap = useRef(0)
-  const over = game.phase === 'won' || game.phase === 'lost'
+  const over = game.phase === 'won'
 
   // keep the screen on while the game runs
   useWakeLock(!over)
-  // sounds for a card landing, a mistake or star, and the end
+  // sounds for a card landing, a mistake and the win
   useSoundOnChange(game.pile.length ? `${game.level}:${game.pile.length}` : null, 'flip')
-  useSoundOnChange(game.event?.seq ?? null, game.event?.kind === 'mistake' ? 'bummer' : 'bonus')
-  useSoundOnChange(over ? game.phase : null, game.phase === 'won' ? 'win' : 'out')
+  useSoundOnChange(game.event?.seq ?? null, 'bummer')
+  useSoundOnChange(over ? game.phase : null, 'win')
 
   // plays your lowest card, ignoring a second tap right after the first
   const playCard = (card: number) => {
@@ -232,25 +194,18 @@ function Table({ game, me, code, act, host }: { game: GameState; me: Player; cod
     </>
   )
 
-  // the end of the game, won or lost
+  // the end of the game, every level cleared
   if (over) {
-    const won = game.phase === 'won'
-    const ev = game.event
+    const m = game.mistakes
     return (
       <Space>
         {header}
         <Stats game={game} />
         <div className="anim-pop flex flex-col items-center gap-2 pt-8 text-center">
-          <h1 className="m-0 text-5xl font-extrabold leading-tight" style={{ color: won ? '#ffd166' : '#ff7a90' }}>{won ? 'You all won' : 'Out of lives'}</h1>
-          <p className="m-0 text-lg text-[#b9c4e8]">{won ? `Every level cleared, all ${game.lastLevel} of them.` : `The game ended on level ${game.level} of ${game.lastLevel}.`}</p>
+          <h1 className="m-0 text-5xl font-extrabold leading-tight text-[#ffd166]">You all won</h1>
+          <p className="m-0 text-lg text-[#b9c4e8]">Every level cleared, all {game.lastLevel} of them.</p>
+          <p className="m-0 text-xl font-bold">{m === 0 ? 'No mistakes the whole game.' : `${m} mistake${m === 1 ? '' : 's'} along the way.`}</p>
         </div>
-        {/* the mistake that ended it */}
-        {!won && ev?.kind === 'mistake' && (
-          <Panel className="flex flex-col gap-2 border border-[#ff7a90] p-4">
-            <span className="font-bold">{nameOf(game, ev.playerId, me.id)} played {ev.card}, but lower cards were still out.</span>
-            <ThrownList game={game} thrown={ev.thrown} me={me.id} />
-          </Panel>
-        )}
         {host ? (
           <div className="mt-auto flex flex-col gap-2">
             <button type="button" onClick={host.playAgain} className="min-h-[58px] rounded-full bg-[#9db8ff] text-xl font-extrabold text-[#050816]">Play again</button>
@@ -264,34 +219,26 @@ function Table({ game, me, code, act, host }: { game: GameState; me: Player; cod
     )
   }
 
-  // the focus pause: before a level and after every mistake or star
+  // the focus pause: before a level and after every mistake
   if (game.phase === 'focus') {
     const ready = game.focused.includes(me.id)
     const ev = game.event
-    const reward = rewardText(game)
-    const next = REWARDS[game.level]
-    const fresh = game.pile.length === 0 && game.gone.length === 0
+    const fresh = game.pile.length === 0
     return (
       <Space>
         {header}
         <Stats game={game} />
-        {reward && <div role="status" className="anim-rise rounded-xl bg-[#ffd166] px-3.5 py-2.5 text-[15px] font-bold text-[#050816]">{reward}{next && game.level < game.lastLevel ? ` Clear this one to earn a ${next}.` : ''}</div>}
-        {/* what just went wrong, or what the star threw out */}
-        {ev?.kind === 'mistake' && (
-          <div className="anim-rise flex flex-col gap-2 rounded-2xl bg-[#ff7a90] p-4 text-[#050816]">
-            <span className="text-[26px] font-extrabold leading-tight">Too early, minus 1 life</span>
-            <span className="text-[15px] font-bold">{nameOf(game, ev.playerId, me.id)} played {ev.card}, but lower cards were still out. These were thrown out:</span>
-            <ThrownList game={game} thrown={ev.thrown} me={me.id} />
+        {/* the level just cleared */}
+        {game.cleared && <div role="status" className="anim-rise rounded-xl bg-[#ffd166] px-3.5 py-2.5 text-[15px] font-bold text-[#050816]">Level {game.cleared} cleared.</div>}
+        {/* what just went wrong, then the fresh deal of the same level */}
+        {ev && (
+          <div role="status" className="anim-rise flex flex-col gap-2 rounded-2xl bg-[#ff7a90] p-4 text-[#050816]">
+            <span className="text-[26px] font-extrabold leading-tight">Too early, level {ev.level} again</span>
+            <span className="text-[15px] font-bold">{nameOf(game, ev.playerId, me.id)} played {ev.card}, but these lower cards were still out:</span>
+            <LowerList game={game} lower={ev.lower} me={me.id} />
+            <span className="text-[15px] font-bold">Everyone gets fresh cards for level {ev.level}. Try {ev.tryNo + 1} starts when everyone is focused.</span>
           </div>
         )}
-        {ev?.kind === 'star' && (
-          <div className="anim-rise flex flex-col gap-2 rounded-2xl bg-[#ffd166] p-4 text-[#050816]">
-            <span className="text-[26px] font-extrabold leading-tight">Star used</span>
-            <span className="text-[15px] font-bold">Everyone threw out their lowest card:</span>
-            <ThrownList game={game} thrown={ev.thrown} me={me.id} />
-          </div>
-        )}
-        {game.vote && <VoteBanner game={game} me={me.id} act={act} />}
         <div className="flex flex-1 flex-col items-center justify-center gap-4 py-2">
           <span className="text-center text-lg font-bold">{fresh ? `You each get ${game.level} card${game.level === 1 ? '' : 's'}. Look at yours, breathe, then tap when you're focused.` : game.pile.length ? `The pile is at ${game.pile[game.pile.length - 1]}. Tap when you're focused to carry on.` : "Nothing is on the pile yet. Tap when you're focused to carry on."}</span>
           <button type="button" disabled={ready} aria-pressed={ready} onClick={() => act({ type: 'focus' })} className="cu-focus h-[200px] w-[200px] shrink-0 rounded-full border-0 text-[26px] font-extrabold text-white">{ready ? 'Focused' : "I'm focused"}</button>
@@ -316,7 +263,7 @@ function Table({ game, me, code, act, host }: { game: GameState; me: Player; cod
     )
   }
 
-  // playing: the pile, everyone's counts, your hand and the star button
+  // playing: the pile, everyone's counts and your hand
   const top = game.pile[game.pile.length - 1]
   const others = game.players.filter((p) => p.id !== me.id)
   return (
@@ -338,13 +285,7 @@ function Table({ game, me, code, act, host }: { game: GameState; me: Player; cod
       <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-[15px]">
         {others.map((p) => <span key={p.id}><b>{p.name}</b> holds {p.count}</span>)}
       </div>
-      {game.vote && <VoteBanner game={game} me={me.id} act={act} />}
-      <Hand me={me} shown={shown} setShown={setShown} canPlay={!game.vote} onPlay={playCard} paused="Paused for the star vote" />
-      {!game.vote && (
-        <button type="button" disabled={game.stars <= 0} onClick={() => act({ type: 'suggest' })} className="min-h-[50px] rounded-full border border-[#ffd166] text-base font-bold text-[#ffd166] disabled:border-[#3b4a7a] disabled:text-[#8592bf]">
-          {game.stars > 0 ? `Suggest a star (${game.stars} left)` : 'No stars left'}
-        </button>
-      )}
+      <Hand me={me} shown={shown} setShown={setShown} canPlay onPlay={playCard} />
       {overlays}
     </Space>
   )

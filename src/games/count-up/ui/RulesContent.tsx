@@ -17,18 +17,17 @@ export default function RulesContent() {
         <P>Count Up is for 2 to 4 players and everyone is on the same team. Together you play all your numbered cards onto one pile, lowest first. You can't talk, show your cards or give signs. All you have is timing.</P>
       </Section>
 
-      <Section id="setup" title="Levels, lives and stars">
+      <Section id="setup" title="Levels">
         <P>The deck has 100 cards, numbered 1 to 100. On level 1 everyone gets 1 card, on level 2 everyone gets 2, and so on. Only you see your own cards, sorted lowest first.</P>
         <ul className="m-0 flex flex-col gap-1 pl-5 text-[16px] leading-relaxed">
-          <li>2 players: levels 1 to 12, 2 lives, 1 star</li>
-          <li>3 players: levels 1 to 10, 3 lives, 1 star</li>
-          <li>4 players: levels 1 to 8, 4 lives, 1 star</li>
+          <li>2 players: levels 1 to 12</li>
+          <li>3 players: levels 1 to 10</li>
+          <li>4 players: levels 1 to 8</li>
         </ul>
-        <P>You can never hold more than 5 lives or 3 stars.</P>
       </Section>
 
       <Section id="focus" title="Focus">
-        <P>Before each level starts, and after every mistake or star, everyone taps I'm focused. Nobody can play until everyone has.</P>
+        <P>Before each level starts, and after every mistake, everyone taps I'm focused. Nobody can play until everyone has.</P>
       </Section>
 
       <Section id="play" title="Playing a card">
@@ -37,20 +36,13 @@ export default function RulesContent() {
       </Section>
 
       <Section id="mistakes" title="Mistakes">
-        <P>If you play a card while someone else still holds a lower one, that's a mistake. The team loses 1 life. Every lower card in every hand is shown to everyone and thrown out. Your card stays on the pile. Then everyone focuses again and play carries on.</P>
-        <P>If the team runs out of lives, the game is lost.</P>
+        <P>If you play a card while someone else still holds a lower one, that's a mistake. Everyone sees who played what, and which lower cards were still out and who held them.</P>
+        <P>Then the same level is dealt again with fresh cards, everyone taps I'm focused, and you try it again. You never lose a level you already cleared, and there's no way to lose the game.</P>
+        <P>The top of the screen shows how many tries you're on for this level and how many mistakes the team has made in the whole game.</P>
       </Section>
 
-      <Section id="stars" title="Stars">
-        <P>Anyone can tap Suggest a star while you have one. Play pauses and everyone votes Agree or Not now. If everyone agrees, the team spends the star and every player throws out their lowest card face up. No life is lost. One Not now cancels the vote and play carries on.</P>
-      </Section>
-
-      <Section id="rewards" title="Rewards and winning">
-        <ul className="m-0 flex flex-col gap-1 pl-5 text-[16px] leading-relaxed">
-          <li>Finish level 2, 5 or 8: plus 1 star</li>
-          <li>Finish level 3, 6 or 9: plus 1 life</li>
-        </ul>
-        <P>Finish the last level for your table size and you all win.</P>
+      <Section id="winning" title="Winning">
+        <P>Finish the last level for your table size and you all win. The end screen shows how many mistakes it took.</P>
       </Section>
     </div>
   )

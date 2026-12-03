@@ -53,14 +53,14 @@ export default function Setup({ code, me, lobby, kick, onStart }: SetupProps<Gam
       {/* what this many players get */}
       <h2 className="m-0 text-xl font-extrabold">With {size} players</h2>
       <Panel className="-mt-1 flex gap-2 p-3">
-        {[['Levels', plan.levels], ['Lives', plan.lives], ['Stars', plan.stars]].map(([k, v]) => (
+        {[['Levels', plan.levels], ['Cards each on the last level', plan.levels]].map(([k, v]) => (
           <div key={k} className="flex-1 rounded-lg bg-[#050816]/50 px-2.5 py-2">
             <div className="text-xs text-[#9db8ff]">{k}</div>
             <div className="text-2xl font-extrabold">{v}</div>
           </div>
         ))}
       </Panel>
-      <p className="m-0 text-sm text-[#b9c4e8]">2 players: 12 levels, 2 lives. 3 players: 10 levels, 3 lives. 4 players: 8 levels, 4 lives. Everyone starts with 1 star.</p>
+      <p className="m-0 text-sm text-[#b9c4e8]">2 players: 12 levels. 3 players: 10 levels. 4 players: 8 levels. A mistake deals the same level again, so you never lose progress. Clear the last level to win.</p>
 
       <button type="button" disabled={!ready} onClick={() => ready && onStart({ players: lobby })} className="mt-auto min-h-[58px] rounded-full bg-[#9db8ff] text-lg font-extrabold text-[#050816] disabled:bg-[#3b4a7a] disabled:text-[#b9c4e8]">{label}</button>
     </Space>
