@@ -128,7 +128,7 @@ export function buildPenaltyDeck(players: number, limit: number): PenaltyKind[] 
   ]
 }
 
-// the 18 standard rules, 2 blanks, and the host's custom rules all in one pile
+// the 19 standard rules, 2 blanks, and the host's custom rules all in one pile
 export function buildRuleDeck(custom: CustomRule[] = []): RuleCard[] {
   return [
     ...STANDARD_RULES.map((r) => ({ id: r.key, text: r.text, art: r.art, word: r.word, blank: false, custom: false })),

@@ -39,7 +39,7 @@ describe('decks', () => {
     expect(deck.filter((k) => k === 'bonus').length).toBeGreaterThan(deck.filter((k) => k === 'lucky').length)
   })
 
-  it('rule deck has 18 standard, 2 blanks and the custom rules', () => {
+  it('rule deck has 19 standard, 2 blanks and the custom rules', () => {
     const deck = buildRuleDeck([{ id: 'a', text: 'Talk like a pirate.' }])
     expect(deck).toHaveLength(STANDARD_RULES.length + 2 + 1)
     expect(deck.filter((r) => r.blank)).toHaveLength(2)
