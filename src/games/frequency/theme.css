@@ -1,0 +1,45 @@
+/* the hi-fi tuner look, everything scoped under .fq-root so other games are untouched */
+
+/* dark wood background, font and cream text for every frequency screen */
+.fq-root {
+  font-family: 'Manrope', system-ui, sans-serif;
+  font-weight: 600;
+  background-color: #24160e;
+  background-image: repeating-linear-gradient(92deg, rgba(0, 0, 0, .07) 0 3px, transparent 3px 11px), radial-gradient(120% 60% at 50% 0%, rgba(255, 181, 71, .08), transparent 70%);
+  color: #f5e6cf;
+}
+
+/* the big display font for names, scores and clues */
+.fq-display { font-family: 'Bebas Neue', 'Manrope', sans-serif; font-weight: 400; letter-spacing: .02em }
+
+/* links in amber */
+.fq-root a { color: #ffb547 }
+.fq-root a:hover { color: #ffd18a }
+
+/* amber focus ring so it shows on the dark wood */
+.fq-root :focus-visible { outline: 3px solid #ffb547; outline-offset: 3px }
+
+/* the rules drawer in the tuner colors */
+.fq-drawer { font-family: 'Manrope', system-ui, sans-serif; background: #2c1b10; color: #f5e6cf }
+
+/* the dial face with its warm glow */
+.fq-face { background: #120b06; border: 3px solid #6b4a2f; border-radius: 18px; box-shadow: inset 0 0 40px rgba(255, 181, 71, .15), 0 6px 0 rgba(0, 0, 0, .35) }
+
+/* the cover swings open and shut over the target */
+.fq-cover { transition: transform .9s cubic-bezier(.65, 0, .25, 1) }
+
+/* the needle eases between updates from teammates */
+.fq-needle { transition: transform .12s linear }
+
+/* panels fade up into place when a new step starts */
+@keyframes fq-in { 0% { transform: translateY(12px); opacity: 0 } 100% { transform: none; opacity: 1 } }
+.fq-in { animation: fq-in .3s cubic-bezier(.2, .8, .2, 1) both }
+
+/* the points pop in after the cover opens */
+@keyframes fq-pop { 0% { transform: scale(.6); opacity: 0 } 70% { transform: scale(1.08); opacity: 1 } 100% { transform: none } }
+.fq-pop { animation: fq-pop .45s cubic-bezier(.2, .8, .2, 1) .8s both }
+
+@media (prefers-reduced-motion: reduce) {
+  .fq-in, .fq-pop { animation: none }
+  .fq-cover, .fq-needle { transition: none }
+}

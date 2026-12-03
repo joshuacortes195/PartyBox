@@ -1,0 +1,396 @@
+// every player's phone, the host's included: scores up top, the shared dial, and whatever you have to do below
+
+import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router'
+import { prettyCode } from '../../../lib/storage'
+import { useWakeLock } from '../../../lib/screen'
+import RulesDrawer from '../../../platform/RulesDrawer'
+import type { HostTools, ScreenProps } from '../../../platform/types'
+import { isCaller, isGuesser, nameOf, nextTuner, other, teamName, tierFor } from '../engine'
+import type { Action, GameState, Player } from '../engine'
+import Dial from './Dial'
+import { useNeedle } from './useNeedle'
+import { DANGER, GAME_NAME, PANEL, PRIMARY, SECONDARY, TEAM_COLOR } from './look'
+import RulesContent from './RulesContent'
+import '../theme.css'
+
+type Act = (a: Action) => void
+
+// smaller buttons for the header so the title fits on one line
+const HEADER_BTN = 'min-h-11 whitespace-nowrap rounded-md border-2 border-[#f5e6cf] bg-transparent px-3 text-[15px] font-extrabold text-[#f5e6cf]'
+
+// the wood frame every screen sits in
+const Frame = ({ children }: { children: React.ReactNode }) => (
+  <div className="fq-root min-h-[100dvh]">
+    <main className="mx-auto flex w-full max-w-md flex-col gap-3.5 px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-[18px]">{children}</main>
+  </div>
+)
+
+// a line saying who we're waiting on, with ticking dots
+const Waiting = ({ children }: { children: React.ReactNode }) => (
+  <p role="status" className="m-0 rounded-xl border-2 border-dashed border-[#6b4a2f] p-4 text-center text-[17px] font-extrabold text-[#e8d5b8]">{children}<span className="anim-dots">...</span></p>
+)
+
+// a bottom sheet for the menu
+const Sheet = ({ title, children, onClose }: { title: string; children: React.ReactNode; onClose: () => void }) => (
+  <div className="fixed inset-0 z-30 flex items-end justify-center bg-[rgba(10,5,2,0.75)]" onClick={onClose}>
+    <div role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()} className="fq-in flex max-h-[90dvh] w-full max-w-md flex-col gap-3 overflow-y-auto rounded-t-2xl border-t-4 border-[#ffb547] bg-[#2c1b10] px-4 pb-7 pt-4 font-['Manrope',sans-serif] font-semibold text-[#f5e6cf]">
+      <div className="flex items-start justify-between gap-3">
+        <h2 className="fq-display m-0 text-[30px] leading-none">{title}</h2>
+        <button type="button" onClick={onClose} className={SECONDARY}>Close</button>
+      </div>
+      {children}
+    </div>
+  </div>
+)
+
+export default function Screen({ me, code, snap, act, host }: ScreenProps<GameState, Action>) {
+  const game = snap?.game ?? null
+  const player = game?.players.find((p) => p.id === me)
+  // keeps phones awake while the game runs
+  useWakeLock(!!game && game.phase !== 'over')
+
+  // before the first snapshot lands
+  if (!snap) return <Frame><Waiting>Connecting to room {prettyCode(code)}</Waiting></Frame>
+
+  // lobby view for phones while the host sets up
+  if (!game) {
+    const seated = snap.lobby.some((p) => p.id === me)
+    return (
+      <Frame>
+        <span className="fq-display text-[32px] leading-none">{GAME_NAME}</span>
+        <h1 className="fq-display m-0 text-[44px] leading-none text-[#ffb547]">{seated ? "You're in" : 'Room is full'}</h1>
+        <p className="m-0 text-[17px]">{seated ? 'Waiting for the host to pick teams and start.' : 'The host can make space for you.'}</p>
+        <ul className="m-0 flex list-none flex-col gap-2 p-0">
+          {snap.lobby.map((p) => <li key={p.id} className={`rounded-[10px] border-2 p-3.5 text-lg font-extrabold ${p.id === me ? 'border-[#ffb547] bg-[#3a2414]' : 'border-[#6b4a2f]'}`}>{p.name}{p.id === me ? ' (you)' : ''}</li>)}
+        </ul>
+      </Frame>
+    )
+  }
+
+  // someone who joined after the game started
+  if (!player) {
+    return (
+      <Frame>
+        <Waiting>A game is already going. You can join the next one</Waiting>
+        {host && <button type="button" onClick={host.toSetup} className={DANGER}>End this game</button>}
+      </Frame>
+    )
+  }
+
+  return <Table game={game} me={player} code={code} act={act} host={host} />
+}
+
+function Table({ game, me, code, act, host }: { game: GameState; me: Player; code: string; act: Act; host?: HostTools }) {
+  const [rules, setRules] = useState(false)
+  const [menu, setMenu] = useState(false)
+  const [ending, setEnding] = useState<null | 'again' | 'setup'>(null)
+
+  // the menu, with host tools on the host's phone
+  const menuSheet = menu && (
+    <Sheet title={host ? 'Host tools' : 'Menu'} onClose={() => { setMenu(false); setEnding(null) }}>
+      <div className="fq-face p-3 text-center">
+        <div className="text-xs font-extrabold tracking-[0.14em] text-[#c9b394]">ROOM CODE</div>
+        <div className="fq-display text-[44px] leading-none tracking-[0.06em] text-[#ffb547]">{prettyCode(code)}</div>
+      </div>
+      {host && (
+        <>
+          {/* a phone that died mid turn would hold everyone up */}
+          {game.phase !== 'over' && (
+            <button type="button" onClick={() => { host.skip(); setMenu(false) }} className={SECONDARY}>
+              {game.phase === 'peek' ? 'Skip the clue, it was said out loud' : game.phase === 'guess' ? 'Lock the needle where it is' : game.phase === 'call' ? 'Skip the left or right call' : 'Go to the next card'}
+            </button>
+          )}
+          {ending === 'again' ? (
+            <button type="button" onClick={() => { host.playAgain(); setMenu(false); setEnding(null) }} className={PRIMARY}>Yes, start over</button>
+          ) : (
+            <button type="button" onClick={() => setEnding('again')} className={SECONDARY}>Play again</button>
+          )}
+          {ending === 'setup' ? (
+            <button type="button" onClick={host.toSetup} className={DANGER}>Yes, end this game</button>
+          ) : (
+            <button type="button" onClick={() => setEnding('setup')} className={SECONDARY}>End game and go back to setup</button>
+          )}
+          <p className="m-0 text-sm text-[#d8c4a6]">Your phone runs the game. Keep this page open or everyone waits until you're back.</p>
+        </>
+      )}
+      {!host && <Link to="/" className={`${SECONDARY} flex items-center justify-center no-underline`}>Leave the game</Link>}
+    </Sheet>
+  )
+
+  return (
+    <Frame>
+      {/* title, rules and menu */}
+      <header className="flex items-center justify-between gap-2">
+        <span className="fq-display whitespace-nowrap text-[32px] leading-none">{GAME_NAME}</span>
+        <div className="flex shrink-0 gap-2">
+          <button type="button" onClick={() => setRules(true)} className={HEADER_BTN}>Rules</button>
+          <button type="button" onClick={() => setMenu(true)} aria-label={host ? 'Menu and host tools' : 'Menu'} className={HEADER_BTN}>Menu</button>
+        </div>
+      </header>
+
+      <Scores game={game} me={me} />
+      {game.phase === 'over' ? <GameOver game={game} me={me} host={host} /> : <Turn key={`${game.round}-${game.phase}`} game={game} me={me} act={act} />}
+
+      {menuSheet}
+      <RulesDrawer open={rules} onClose={() => setRules(false)} title={`How to play ${GAME_NAME}`} className="fq-drawer">
+        <RulesContent />
+      </RulesDrawer>
+    </Frame>
+  )
+}
+
+// the scoreboard: both teams, or the group total and cards left in co-op
+function Scores({ game, me }: { game: GameState; me: Player }) {
+  if (game.mode === 'coop') {
+    return (
+      <div className="flex items-end justify-between text-[16px] font-extrabold">
+        <span>Score <span className="fq-display text-[30px] leading-none text-[#ffb547]" data-testid="coop-score">{game.scores[0]}</span></span>
+        <span>Cards left <span className="fq-display text-[30px] leading-none" data-testid="cards-left">{game.deckLeft + (game.phase === 'over' || game.phase === 'reveal' ? 0 : 1)}</span></span>
+      </div>
+    )
+  }
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-end justify-between text-[16px] font-extrabold">
+        {([0, 1] as const).map((t) => (
+          <span key={t} className={t === 1 ? 'text-right' : ''}>
+            <span style={{ color: TEAM_COLOR[t] }}>{teamName(t)}</span>{me.team === t ? ' (you)' : ''}{' '}
+            <span className="fq-display text-[32px] leading-none" style={{ color: game.active === t && game.phase !== 'over' ? TEAM_COLOR[t] : '#f5e6cf' }} data-testid={`score-${t}`}>{game.scores[t]}</span>
+          </span>
+        ))}
+      </div>
+      <span className="text-center text-[13px] font-extrabold tracking-[0.1em] text-[#c9b394]">FIRST TO {game.goal}</span>
+    </div>
+  )
+}
+
+// the clue card in cream, like a label on a tape
+function Clue({ game }: { game: GameState }) {
+  return (
+    <div className="fq-in flex flex-col gap-1 rounded-xl bg-[#f5e6cf] p-3.5 text-[#24160e]">
+      <span className="text-sm font-extrabold">{nameOf(game, game.tunerId)}'s clue</span>
+      {game.clue
+        ? <span className="fq-display break-words text-[40px] leading-none">{game.clue}</span>
+        : <span className="text-[20px] font-extrabold leading-tight">Said out loud</span>}
+    </div>
+  )
+}
+
+// a tinted line saying whose turn it is
+function Status({ children, tone = '#f5e6cf' }: { children: React.ReactNode; tone?: string }) {
+  return <p className="m-0 text-[16px] font-extrabold leading-snug" style={{ color: tone }}>{children}</p>
+}
+
+// whatever this phone does in the current step
+function Turn({ game, me, act }: { game: GameState; me: Player; act: Act }) {
+  const tuner = me.id === game.tunerId
+  const team = teamName(game.active)
+  const tunerName = nameOf(game, game.tunerId)
+  const [left, right] = game.card
+  const coop = game.mode === 'coop'
+  // the tuner can peek at the target behind a cover any time before the reveal
+  const [peek, setPeek] = useState(false)
+  const tunerCover = tuner && game.target !== null && (
+    <button type="button" onClick={() => setPeek((p) => !p)} aria-pressed={peek} className={SECONDARY}>{peek ? 'Close the cover' : 'Open the cover to see the target'}</button>
+  )
+
+  if (game.phase === 'peek') {
+    if (tuner) return <TunerPeek game={game} act={act} />
+    return (
+      <>
+        <Dial needle={game.needle} target={null} open={false} left={left} right={right} label={`Dial for ${left} to ${right}, target covered`} />
+        <Status tone={TEAM_COLOR[game.active]}>{coop ? '' : `${team}'s turn. `}{tunerName} is the Tuner and is looking at the target.</Status>
+        <Waiting>Waiting for {tunerName}'s clue</Waiting>
+      </>
+    )
+  }
+
+  if (game.phase === 'guess') {
+    if (isGuesser(game, me.id)) return <Guess game={game} act={act} />
+    return (
+      <>
+        <Dial needle={game.needle} target={tuner && peek ? game.target : null} open={tuner && peek} left={left} right={right} label={`Dial for ${left} to ${right}, needle at ${Math.round(game.needle)}`} />
+        <Clue game={game} />
+        {tuner ? <Status>Your team is turning the needle. Stay quiet, no hints.</Status> : <Status tone={TEAM_COLOR[game.active]}>{team} is turning the needle. Watch it move live.</Status>}
+        {tunerCover}
+        <Waiting>Waiting for {coop ? 'the group' : team} to lock it in</Waiting>
+      </>
+    )
+  }
+
+  if (game.phase === 'call') {
+    const callers = teamName(other(game.active))
+    if (isCaller(game, me.id)) {
+      return (
+        <>
+          <Dial needle={game.needle} target={null} open={false} left={left} right={right} label={`Dial for ${left} to ${right}, needle locked at ${Math.round(game.needle)}`} />
+          <Clue game={game} />
+          <span className="fq-display text-[30px] leading-none" style={{ color: TEAM_COLOR[me.team] }}>{callers}: is the target left or right of their needle?</span>
+          <div className="flex gap-3">
+            {(['left', 'right'] as const).map((side) => (
+              <button key={side} type="button" onClick={() => act({ type: 'call', side })} className="fq-display min-h-[84px] flex-1 rounded-[10px] border-2 border-[#6b4a2f] bg-[#3a2414] text-[36px] leading-none text-[#f5e6cf] shadow-[0_4px_0_rgba(0,0,0,0.35)]">
+                {side === 'left' ? 'Left' : 'Right'}
+              </button>
+            ))}
+          </div>
+          <Status>A right call is 1 point for you, unless they hit the 4. Anyone on your team can tap.</Status>
+        </>
+      )
+    }
+    return (
+      <>
+        <Dial needle={game.needle} target={tuner && peek ? game.target : null} open={tuner && peek} left={left} right={right} label={`Dial for ${left} to ${right}, needle locked at ${Math.round(game.needle)}`} />
+        <Clue game={game} />
+        <Status tone={TEAM_COLOR[game.active]}>{team} locked the needle.</Status>
+        {tunerCover}
+        <Waiting>Waiting for {callers} to call left or right</Waiting>
+      </>
+    )
+  }
+
+  // the reveal
+  return <Reveal game={game} me={me} act={act} />
+}
+
+// the tuner's private screen: the target behind a cover, the clue box and done
+function TunerPeek({ game, act }: { game: GameState; act: Act }) {
+  const [open, setOpen] = useState(false)
+  const [clue, setClue] = useState('')
+  const [left, right] = game.card
+  // the card's own words can't be in the clue
+  const cardWords = `${left} ${right}`.toLowerCase().split(/[^a-z]+/).filter((w) => w.length >= 3)
+  const words = clue.toLowerCase().split(/[^a-z]+/)
+  const problem = /\d/.test(clue) ? 'No numbers in the clue.' : words.find((w) => cardWords.includes(w)) ? `"${words.find((w) => cardWords.includes(w))}" is on the card. Pick another word.` : null
+  const send = () => !problem && act({ type: 'clue', text: clue })
+
+  return (
+    <>
+      <div className="rounded-xl bg-[#ff3d2e] px-3.5 py-3 text-[16px] font-extrabold text-[#fff6ea]">You're the Tuner. Only you can see the target. Keep your screen to yourself.</div>
+      <Dial needle={game.needle} target={open ? game.target : null} open={open} left={left} right={right} label={open ? `Dial for ${left} to ${right}, target at ${Math.round(game.target ?? 0)}` : `Dial for ${left} to ${right}, target covered`} />
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-pressed={open} className={SECONDARY}>{open ? 'Close the cover' : 'Open the cover to see the target'}</button>
+      <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); send() }}>
+        <label htmlFor="fq-clue" className="text-[16px] font-extrabold">Your clue (no numbers, no words from the card)</label>
+        <input id="fq-clue" value={clue} maxLength={60} autoComplete="off" onChange={(e) => setClue(e.target.value)} aria-invalid={!!problem} aria-describedby="fq-clue-help" className="fq-display min-h-14 w-full rounded-xl border-[3px] border-[#6b4a2f] bg-[#f5e6cf] px-4 text-[28px] leading-none text-[#24160e]" />
+        <span id="fq-clue-help" className={`text-[15px] ${problem ? 'font-extrabold text-[#ff7a6b]' : 'text-[#d8c4a6]'}`}>{problem ?? 'You can also say it out loud and tap Done.'}</span>
+        <button type="submit" disabled={!!problem} className={`${PRIMARY} disabled:opacity-60`}>Done, close the cover</button>
+      </form>
+    </>
+  )
+}
+
+// the guessers' screen: drag the shared needle and lock it in
+function Guess({ game, act }: { game: GameState; act: Act }) {
+  const [left, right] = game.card
+  // stamps every move so the host can drop a late resend
+  const send = useCallback((angle: number) => act({ type: 'move', angle, at: Date.now() }), [act])
+  const { angle, drag } = useNeedle(game.needle, send)
+  const team = game.mode === 'coop' ? 'the group' : teamName(game.active)
+
+  return (
+    <>
+      <Dial needle={angle} target={null} open={false} left={left} right={right} onDrag={drag} label={`Needle for ${left} to ${right}`} />
+      <Clue game={game} />
+      <Status>Drag the red needle together, or use the arrow keys. Anyone in {team} can lock it in, except the Tuner.</Status>
+      <button type="button" onClick={() => act({ type: 'lock', angle })} className={PRIMARY}>Lock in our guess</button>
+    </>
+  )
+}
+
+// what the points line says
+function hitLine(game: GameState) {
+  const r = game.result!
+  if (game.mode === 'coop') return r.hit === 4 ? 'Bullseye, 3 points' : r.hit ? `${r.points} points` : 'Missed, 0 points'
+  return r.hit === 4 ? 'Bullseye, 4' : r.hit ? `${r.hit} points` : 'Missed, 0'
+}
+
+// the result card and the extra messages under it
+function ResultCards({ game }: { game: GameState }) {
+  const r = game.result!
+  const team = teamName(r.team)
+  const others = teamName(other(r.team))
+  const side = r.call === 'left' ? 'Left' : 'Right'
+  // what happened with the other team's call
+  const callLine = game.mode === 'coop' ? null
+    : r.call === null ? `${others} didn't make a left or right call.`
+    : r.bonusBlocked ? `${others} called ${side}. The call doesn't count on a bullseye.`
+    : r.bonus ? `${others} called ${side}. Right call, +1 for ${others}.`
+    : `${others} called ${side}. Wrong call, no point.`
+  return (
+    <>
+      <div className="fq-pop flex flex-col gap-1 rounded-2xl bg-[#ffb547] p-3.5 text-[#24160e]" role="status">
+        <span className="fq-display text-[40px] leading-none">{hitLine(game)}</span>
+        <span className="text-[16px] font-extrabold">{game.mode === 'coop' ? `Tuner: ${nameOf(game, r.tunerId)}` : `${team} with ${nameOf(game, r.tunerId)} as Tuner`}{r.clue ? `, clue "${r.clue}"` : ', clue said out loud'}</span>
+        {callLine && <span className="text-[16px] font-extrabold">{callLine}</span>}
+        {r.extraCard && <span className="text-[16px] font-extrabold">A bullseye adds 1 card to the deck.</span>}
+      </div>
+      {r.catchUp && (
+        <div className="fq-pop rounded-2xl border-2 p-3.5 text-[17px] font-extrabold leading-snug" style={{ borderColor: TEAM_COLOR[r.team], color: TEAM_COLOR[r.team] }}>
+          {team} hit the 4 and is still behind, so they go again right away. Next Tuner: {nameOf(game, nextTuner(game, r.team))}.
+        </div>
+      )}
+    </>
+  )
+}
+
+// the reveal: the cover slides open, the points pop in, then anyone moves on
+function Reveal({ game, me, act }: { game: GameState; me: Player; act: Act }) {
+  const r = game.result!
+  const [left, right] = r.card
+  // starts closed so the cover visibly slides open
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    const id = window.setTimeout(() => setOpen(true), 80)
+    return () => clearTimeout(id)
+  }, [])
+  const nextTeam = r.catchUp || game.mode === 'coop' ? r.team : other(r.team)
+
+  return (
+    <>
+      <Dial needle={r.needle} target={r.target} open={open} left={left} right={right} label={`Revealed dial for ${left} to ${right}, needle at ${Math.round(r.needle)}, target at ${Math.round(r.target)}`} />
+      <ResultCards game={game} />
+      <Status>Up next: {game.mode === 'coop' ? '' : `${teamName(nextTeam)}, `}{nameOf(game, nextTuner(game, nextTeam))} as Tuner{nextTuner(game, nextTeam) === me.id ? ' (you)' : ''}.</Status>
+      <button type="button" onClick={() => act({ type: 'next' })} className={`${PRIMARY} mt-1`}>Next card</button>
+    </>
+  )
+}
+
+// the end: the last reveal, then who won or the group's total and rating
+function GameOver({ game, me, host }: { game: GameState; me: Player; host?: HostTools }) {
+  const r = game.result
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    const id = window.setTimeout(() => setOpen(true), 80)
+    return () => clearTimeout(id)
+  }, [])
+  const coop = game.mode === 'coop'
+  const total = game.scores[0]
+
+  return (
+    <>
+      {r && <Dial needle={r.needle} target={r.target} open={open} left={r.card[0]} right={r.card[1]} label={`Final dial, needle at ${Math.round(r.needle)}, target at ${Math.round(r.target)}`} />}
+      {r && <ResultCards game={game} />}
+      <section className={PANEL}>
+        {coop ? (
+          <>
+            <span className="text-sm font-extrabold tracking-[0.14em] text-[#c9b394]">DECK FINISHED · {game.played} CARDS</span>
+            <h1 className="fq-display m-0 text-[56px] leading-none text-[#ffb547]">{total} points</h1>
+            <span className="fq-display text-[34px] leading-none">{tierFor(total)}</span>
+          </>
+        ) : (
+          <>
+            <span className="text-sm font-extrabold tracking-[0.14em] text-[#c9b394]">GAME OVER · FIRST TO {game.goal}</span>
+            <h1 className="fq-display m-0 text-[56px] leading-none" style={{ color: TEAM_COLOR[game.winner!] }}>{teamName(game.winner!)} wins</h1>
+            <span className="text-[17px] font-extrabold">{game.scores[0]} to {game.scores[1]}{me.team === game.winner ? '. Your team won.' : ''}</span>
+          </>
+        )}
+      </section>
+      {host ? (
+        <div className="flex flex-col gap-2">
+          <button type="button" onClick={host.playAgain} className={PRIMARY}>Play again</button>
+          <button type="button" onClick={host.toSetup} className={SECONDARY}>Back to setup</button>
+        </div>
+      ) : <Waiting>Waiting for the host to start the next game</Waiting>}
+    </>
+  )
+}

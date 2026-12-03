@@ -40,4 +40,12 @@ export const GAMES: GameEntry[] = [
     minutes: 45,
     load: () => import('./bridge-command'),
   },
+  {
+    id: 'frequency',
+    name: 'Frequency',
+    tagline: 'One player sees a hidden target on a dial and gives a clue. Everyone else turns the needle to find it.',
+    players: '2 to 12 players',
+    minutes: 30,
+    load: () => import('./frequency'),
+  },
 ]
