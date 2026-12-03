@@ -4,6 +4,18 @@ Party card games for playing in person when you don't have the box. A TV or lapt
 
 The first game is **Master Master**: draw a card on your turn (only you see it), grab Master powers you keep all game, follow the two Master Rules on the table, and own up when you mess up by drawing a penalty. Hit the penalty limit and you're out. The last two players standing win.
 
+### Count Up
+
+**Count Up** is a silent team game for 2 to 4 players. Everyone holds numbered cards from a deck of 1 to 100, and together you have to play them all onto one pile, lowest first, with no talking or signals. Only timing.
+
+- Level 1 deals everyone 1 card, level 2 deals 2, and so on. 2 players play 12 levels with 2 lives, 3 players 10 levels with 3 lives, 4 players 8 levels with 4 lives. Everyone starts with 1 star.
+- Before each level, and after every mistake or star, everyone taps **I'm focused**. Play stays locked until all have.
+- There are no turns. You can only play your lowest card, and only your own phone shows your hand.
+- Play a card while someone still holds a lower one and the team loses a life. Every lower card is shown and thrown out, then everyone refocuses. Out of lives and the game is lost.
+- Anyone can suggest a star. If everyone agrees, each player throws out their lowest card face up with no life lost.
+- Finishing levels 2, 5 and 8 adds a star, 3, 6 and 9 adds a life (max 5 lives, 3 stars). Clear the last level and you all win.
+- The host's phone applies moves in the order they arrive. A play says which card the phone meant, so two taps landing at once never play a card twice or play a card that was already thrown out.
+
 ## How a game runs
 
 1. Open PartyBox on the big screen and pick **Host game**. It shows a 6 digit room code.
@@ -56,7 +68,7 @@ Rooms use Supabase Realtime broadcast and need no tables. The `vercel.json` rewr
 |---|---|
 | `npm run dev` | dev server |
 | `npm test` | engine and room unit tests plus a 600 game bot playtest |
-| `npm run e2e` | Playwright end to end test: a table and three phones join, deal, draw privately, take a penalty and undo (run `npx playwright install chromium` once first) |
+| `npm run e2e` | Playwright end to end tests: Master Master with three phones drawing privately, and Count Up with three phones holding private hands through a level, a star vote and a mistake (run `npx playwright install chromium` once first) |
 | `npm run typecheck` | TypeScript check |
 | `npm run lint` | oxlint |
 | `npm run build` | production build |
@@ -76,6 +88,14 @@ src/
     room.test.ts                who can act, what phones see, the card lock
     settings.ts                 custom rules and hosting defaults
     ui/                         phone, setup, rules, settings screens
+  games/count-up/
+    engine.ts                   pure rules engine: dealing, focus, plays, mistakes, star votes, rewards
+    engine.test.ts              unit tests for every rule, races and hidden hands
+    playtest.test.ts            bots play 600 full games and check no card ever shows up twice
+    module.ts                   plugs the engine in, each hand goes only to its own phone
+    index.ts                    the game's bundle
+    theme.css                   the deep space look
+    ui/                         focus, play, vote, mistake and end screens, setup, rules
   platform/                     shared by every game: rooms, host and phone pages, name form, rules drawer
     room.ts                     host and phone room hooks, per player secrets locked for each phone
     room.test.ts                secrets per player, the host's own view, moves checked by the game
@@ -83,7 +103,7 @@ src/
   lib/                          storage helpers and sound effects
   pages/                        PartyBox home, join and account pages
 supabase/migrations/            tables and row level security for accounts
-e2e/                            Playwright end to end test
+e2e/                            Playwright end to end tests, one per game
 ```
 
 Adding a game means a new folder under `src/games/` and one entry in `registry.ts`. The folder exports a bundle: a pure engine (`create`, `reduce`, and `hide`/`reveal` for anything private), a setup screen, a phone screen and a rules page. The platform handles the room code, seats, syncing, locking each player's secrets for their own phone, host tools and the routes `/games/<id>/host`, `/games/<id>/rules` and `/play/<code>`.
