@@ -1,4 +1,4 @@
-// plays count up through the ui: the host and two phones hold private hands, clear a level, vote on a star and make a mistake
+// plays count up through the ui: the host and two phones hold private hands, clear a level, then a mistake deals level 2 again
 
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
@@ -9,7 +9,17 @@ const hostData = (page: Page) => page.evaluate(() => JSON.parse(localStorage.get
 // whether a card number shows up anywhere on a page as its own number
 const shows = async (page: Page, card: number) => new RegExp(`\\b${card}\\b`).test(await page.locator('body').innerText())
 
-test('three phones hold private hands and play a level, a star and a mistake', async ({ context }) => {
+// swaps in known hands on the host's saved game, then reloads the host so every phone gets them
+async function stackHands(host: Page, hands: Record<string, number[]>) {
+  await host.evaluate((hands) => {
+    const h = JSON.parse(localStorage.getItem('pb:cu:host')!)
+    h.game.players = h.game.players.map((p: { name: string }) => ({ ...p, hand: hands[p.name], count: hands[p.name].length }))
+    localStorage.setItem('pb:cu:host', JSON.stringify(h))
+  }, hands)
+  await host.reload()
+}
+
+test('three phones hold private hands, clear a level, and a mistake deals the same level again', async ({ context }) => {
   // the host takes the first seat on their own phone
   const ana = await context.newPage()
   await ana.setViewportSize({ width: 390, height: 844 })
@@ -35,18 +45,16 @@ test('three phones hold private hands and play a level, a star and a mistake', a
   }
   const [ben, cam] = phones
   const all = [ana, ben, cam]
+  const byName = { Ana: ana, Ben: ben, Cam: cam }
   await expect(ana.getByText('3 of 4')).toBeVisible()
+  // the setup shows 10 levels for 3 players and no stars or lives
+  await expect(ana.getByText('With 3 players')).toBeVisible()
+  await expect(ana.getByText(/Lives|Stars/)).toHaveCount(0)
 
   // start, then stack level 1 so the test knows every hand
   await ana.getByRole('button', { name: 'Start level 1' }).click()
   for (const p of all) await expect(p.getByRole('button', { name: "I'm focused" })).toBeVisible()
-  await ana.evaluate(() => {
-    const h = JSON.parse(localStorage.getItem('pb:cu:host')!)
-    const hands: Record<string, number[]> = { Ana: [47], Ben: [58], Cam: [83] }
-    h.game.players = h.game.players.map((p: { name: string }) => ({ ...p, hand: hands[p.name], count: 1 }))
-    localStorage.setItem('pb:cu:host', JSON.stringify(h))
-  })
-  await ana.reload()
+  await stackHands(ana, { Ana: [47], Ben: [58], Cam: [83] })
 
   // each phone shows only its own card once uncovered
   for (const p of all) await p.getByRole('button', { name: 'Show my cards' }).click()
@@ -66,6 +74,8 @@ test('three phones hold private hands and play a level, a star and a mistake', a
   await expect(ben.getByText('Ana holds 1')).toBeVisible()
   expect(await shows(ben, 47)).toBe(false)
   expect(await shows(ben, 83)).toBe(false)
+  // no star button anywhere in play
+  await expect(ana.getByRole('button', { name: /star/i })).toHaveCount(0)
 
   // a clean level: 47, 58, 83 in order, every phone sees the pile
   await ana.getByRole('button', { name: 'Play 47' }).click()
@@ -77,37 +87,62 @@ test('three phones hold private hands and play a level, a star and a mistake', a
   for (const p of all) await expect(p.getByText('Level 1 cleared.')).toBeVisible()
   expect((await hostData(ana)).game.level).toBe(2)
 
-  // level 2: everyone focuses, ben asks for a star, cam says not now
+  // level 2 with known hands, cam jumps the gun with 30 while 10 and 20 are still out
+  await stackHands(ana, { Ana: [10, 60], Ben: [20, 70], Cam: [30, 80] })
+  await ana.getByRole('button', { name: 'Show my cards' }).click()
   for (const p of all) await p.getByRole('button', { name: "I'm focused" }).click()
-  await ben.getByRole('button', { name: /Suggest a star/ }).click()
-  await expect(cam.getByText('Ben wants to use a star')).toBeVisible()
-  await cam.getByRole('button', { name: 'Not now' }).click()
-  await expect(ana.getByText('Ben wants to use a star')).toHaveCount(0)
+  await cam.getByRole('button', { name: 'Play 30' }).click()
 
-  // asked again, everyone agrees, every lowest card is thrown out face up
-  await ben.getByRole('button', { name: /Suggest a star/ }).click()
-  await ana.getByRole('button', { name: 'Agree' }).click()
-  await expect(cam.getByText('Ben: agrees')).toBeVisible()
-  await cam.getByRole('button', { name: 'Agree' }).click()
-  for (const p of all) await expect(p.getByText('Star used')).toBeVisible()
+  // everyone sees who played what and which lower cards were out, then the same level comes back
+  for (const p of all) await expect(p.getByText('Too early, level 2 again')).toBeVisible()
+  await expect(ana.getByText('Cam played 30, but these lower cards were still out:')).toBeVisible()
+  await expect(cam.getByText('You played 30, but these lower cards were still out:')).toBeVisible()
+  // ana held the 10, so her phone lists it as hers
+  await expect(ana.getByText('Yours', { exact: true })).toBeVisible()
+  for (const p of all) await expect(p.getByText('Try 2 starts when everyone is focused.', { exact: false })).toBeVisible()
   let h = await hostData(ana)
-  expect(h.game.stars).toBe(0)
-  expect(h.game.players.map((p: { count: number }) => p.count)).toEqual([1, 1, 1])
+  expect([h.game.level, h.game.levelMistakes, h.game.mistakes, h.game.phase]).toEqual([2, 1, 1, 'focus'])
+  expect(h.game.players.map((p: { hand: number[] }) => p.hand.length)).toEqual([2, 2, 2])
+  expect(h.game.pile).toEqual([])
+  const fresh = h.game.players.flatMap((p: { hand: number[] }) => p.hand)
+  expect(new Set(fresh).size).toBe(6)
 
-  // the player with the highest last card plays it first: a mistake that throws out the rest
+  // the public counters up top: tries this level and total mistakes
+  await expect(ben.getByText('Tries this level')).toBeVisible()
+  await expect(ben.getByText('Mistakes', { exact: true })).toBeVisible()
+  expect(await ben.evaluate(() => document.body.innerText)).toMatch(/Tries this level\s+2\s+Mistakes\s+1/)
+
+  // everyone refocuses, the mistake box goes away and the new hands stay private
   for (const p of all) await p.getByRole('button', { name: "I'm focused" }).click()
-  const top = [...h.game.players].sort((a: { hand: number[] }, b: { hand: number[] }) => b.hand[0] - a.hand[0])[0]
-  const page = { Ana: ana, Ben: ben, Cam: cam }[top.name as 'Ana' | 'Ben' | 'Cam']!
-  await page.getByRole('button', { name: `Play ${top.hand[0]}` }).click()
-  for (const p of all) await expect(p.getByText('Too early, minus 1 life')).toBeVisible()
-  // every hand is empty now, so level 2 is cleared and its star comes in
-  for (const p of all) await expect(p.getByText('Level 2 cleared. Plus 1 star.')).toBeVisible()
+  await expect(ana.getByText('Too early, level 2 again')).toHaveCount(0)
+  for (const p of all) {
+    const name = Object.keys(byName).find((k) => byName[k as keyof typeof byName] === p)!
+    const mine = h.game.players.find((x: { name: string }) => x.name === name).hand as number[]
+    // small numbers also show up in the level and counters, so only the bigger cards are checked
+    for (const c of fresh) if (c > 10 && !mine.includes(c)) expect(await shows(p, c), `${name} sees ${c}`).toBe(false)
+  }
+
+  // play the fresh deal out in order to clear level 2 on try 2
+  const order = h.game.players
+    .flatMap((p: { name: string; hand: number[] }) => p.hand.map((card) => ({ name: p.name, card })))
+    .sort((a: { card: number }, b: { card: number }) => a.card - b.card)
+  let prev = ''
+  for (const { name, card } of order) {
+    const page = byName[name as keyof typeof byName]
+    // the phone ignores a second tap inside 450ms, so wait a beat when the same player goes twice
+    if (name === prev) await page.waitForTimeout(500)
+    prev = name
+    await page.getByRole('button', { name: `Play ${card}` }).click()
+    if (card !== order[order.length - 1].card) await expect(ana.getByLabel(`Pile ${card}`)).toBeVisible()
+  }
+  for (const p of all) await expect(p.getByText('Level 2 cleared.')).toBeVisible()
   h = await hostData(ana)
-  expect([h.game.level, h.game.lives, h.game.stars]).toEqual([3, 2, 1])
+  expect([h.game.level, h.game.levelMistakes, h.game.mistakes]).toEqual([3, 0, 1])
 
   // the rules open over the game and close back to it
   await cam.getByRole('button', { name: 'Rules' }).click()
   await expect(cam.getByRole('dialog', { name: 'How to play Count Up' })).toBeVisible()
+  await expect(cam.getByRole('heading', { name: 'Mistakes' })).toBeVisible()
   await cam.getByRole('button', { name: 'Back to the game' }).click()
   await expect(cam.getByRole('button', { name: "I'm focused" })).toBeVisible()
 
