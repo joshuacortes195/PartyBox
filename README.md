@@ -21,13 +21,12 @@ Roles, hands, discards, the draw order, scan results and peeks only ever go to t
 
 **Count Up** is a silent team game for 2 to 4 players. Everyone holds numbered cards from a deck of 1 to 100, and together you have to play them all onto one pile, lowest first, with no talking or signals. Only timing.
 
-- Level 1 deals everyone 1 card, level 2 deals 2, and so on. 2 players play 12 levels with 2 lives, 3 players 10 levels with 3 lives, 4 players 8 levels with 4 lives. Everyone starts with 1 star.
-- Before each level, and after every mistake or star, everyone taps **I'm focused**. Play stays locked until all have.
+- Level 1 deals everyone 1 card, level 2 deals 2, and so on. 2 players play 12 levels, 3 players 10, 4 players 8.
+- Before each level, and after every mistake, everyone taps **I'm focused**. Play stays locked until all have.
 - There are no turns. You can only play your lowest card, and only your own phone shows your hand.
-- Play a card while someone still holds a lower one and the team loses a life. Every lower card is shown and thrown out, then everyone refocuses. Out of lives and the game is lost.
-- Anyone can suggest a star. If everyone agrees, each player throws out their lowest card face up with no life lost.
-- Finishing levels 2, 5 and 8 adds a star, 3, 6 and 9 adds a life (max 5 lives, 3 stars). Clear the last level and you all win.
-- The host's phone applies moves in the order they arrive. A play says which card the phone meant, so two taps landing at once never play a card twice or play a card that was already thrown out.
+- Play a card while someone still holds a lower one and it's a mistake. Everyone sees who played what and which lower cards were still out and who held them, then the same level is dealt again with fresh cards and everyone refocuses. Levels already cleared are never lost and there's no way to lose.
+- The top of every screen shows the level, the tries on this level and the team's total mistakes. Clear the last level and you all win, and the end screen shows how many mistakes it took.
+- The host's phone applies moves in the order they arrive. A play says which card the phone meant, so two taps landing at once never play a card twice or play a card from a hand that was already re-dealt.
 
 ## How a game runs
 
@@ -81,7 +80,7 @@ Rooms use Supabase Realtime broadcast and need no tables. The `vercel.json` rewr
 |---|---|
 | `npm run dev` | dev server |
 | `npm test` | engine and room unit tests plus a 600 game bot playtest |
-| `npm run e2e` | Playwright end to end tests: Master Master with a host and two phones (deal, private draw, penalty, undo), Bridge Command with five phones (secret roles, a vote, a private discard and enact), and Count Up with three phones holding private hands through a level, a star vote and a mistake. Run `npx playwright install chromium` once first |
+| `npm run e2e` | Playwright end to end tests: Master Master with a host and two phones (deal, private draw, penalty, undo), Bridge Command with five phones (secret roles, a vote, a private discard and enact), and Count Up with three phones holding private hands through a level, then a mistake that deals the same level again. Run `npx playwright install chromium` once first |
 | `npm run typecheck` | TypeScript check |
 | `npm run lint` | oxlint |
 | `npm run build` | production build |
@@ -111,13 +110,13 @@ src/
     index.ts                    the game's bundle
     ui/                         setup, phone screen and rules
   games/count-up/
-    engine.ts                   pure rules engine: dealing, focus, plays, mistakes, star votes, rewards
+    engine.ts                   pure rules engine: dealing, focus, plays, mistakes that re-deal the level, tries and mistake counts
     engine.test.ts              unit tests for every rule, races and hidden hands
-    playtest.test.ts            bots play 600 full games and check no card ever shows up twice
+    playtest.test.ts            bots play 600 full games and check every one ends in a win with no card twice
     module.ts                   plugs the engine in, each hand goes only to its own phone
     index.ts                    the game's bundle
     theme.css                   the deep space look
-    ui/                         focus, play, vote, mistake and end screens, setup, rules
+    ui/                         focus, play, mistake and win screens, setup, rules
   platform/                     shared by every game: rooms, host and phone pages, name form, rules drawer
     room.ts                     host and phone room hooks, per player secrets locked for each phone
     room.test.ts                secrets per player, the host's own view, moves checked by the game
