@@ -32,4 +32,12 @@ export const GAMES: GameEntry[] = [
     minutes: 20,
     load: () => import('./count-up'),
   },
+  {
+    id: 'bridge-command',
+    name: 'Bridge Command',
+    tagline: 'A starship crew votes in a Captain and First Officer each round. Hidden Mutineers try to take the ship.',
+    players: '5 to 10 players',
+    minutes: 45,
+    load: () => import('./bridge-command'),
+  },
 ]
