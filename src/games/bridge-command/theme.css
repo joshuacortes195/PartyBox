@@ -1,0 +1,31 @@
+/* the starship bridge look, everything scoped under .bc-root so other games are untouched */
+
+/* night background, font and text color for every bridge command screen */
+.bc-root {
+  font-family: 'Chakra Petch', system-ui, sans-serif;
+  background-color: #070b1f;
+  background-image: radial-gradient(1px 1px at 12% 18%, rgba(230, 236, 255, .5) 50%, transparent 51%), radial-gradient(1px 1px at 78% 9%, rgba(230, 236, 255, .4) 50%, transparent 51%), radial-gradient(1px 1px at 52% 64%, rgba(230, 236, 255, .3) 50%, transparent 51%), radial-gradient(1px 1px at 88% 82%, rgba(230, 236, 255, .4) 50%, transparent 51%), radial-gradient(1px 1px at 30% 90%, rgba(230, 236, 255, .3) 50%, transparent 51%);
+  color: #e6ecff;
+}
+
+/* links in the bridge colors */
+.bc-root a { color: #7fe3ff }
+.bc-root a:hover { color: #c5f4ff }
+
+/* focus ring in cyan so it shows on the dark panels */
+.bc-root :focus-visible { outline: 3px solid #7fe3ff; outline-offset: 3px }
+
+/* the rules drawer in the bridge colors */
+.bc-drawer { font-family: 'Chakra Petch', system-ui, sans-serif; background: #0e1430; color: #e6ecff }
+
+/* panels fade up into place when a new step starts */
+@keyframes bc-in { 0% { transform: translateY(14px); opacity: 0 } 100% { transform: none; opacity: 1 } }
+.bc-in { animation: bc-in .3s cubic-bezier(.2, .8, .2, 1) both }
+
+/* a freshly enacted slot lights up */
+@keyframes bc-glow { 0% { box-shadow: 0 0 0 0 rgba(255, 255, 255, .9) } 100% { box-shadow: 0 0 0 8px rgba(255, 255, 255, 0) } }
+.bc-glow { animation: bc-glow .9s ease-out 2 }
+
+@media (prefers-reduced-motion: reduce) {
+  .bc-in, .bc-glow { animation: none }
+}
