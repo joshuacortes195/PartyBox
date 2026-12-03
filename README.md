@@ -43,6 +43,21 @@ How a turn works:
 - **All together** (2+ players): a deck of 7 cards, everyone takes a turn as Tuner, a bullseye scores 3 and adds a card. The total gets a rating at the end.
 - The target only ever goes to the Tuner's phone until the reveal, and the deck order and shuffle seed never leave the host.
 
+## Secret Names
+
+A word game for 4 to 12 players in two squads, Orange and Teal. The host puts everyone on a squad (tap a name to move them, or Shuffle teams) and picks each squad's Clue giver, or leaves it on Random. Everyone else is a Guesser.
+
+The board is 25 words drawn from a bank of 590 everyday nouns. A secret key gives the starting squad 9 words, the other squad 8, plus 7 Bystanders and 1 Trap. Only the two Clue givers get the key, behind a cover that says to turn the phone away from the guessers first.
+
+How a turn works:
+
+1. The Clue giver types one word and a number from 0 to 9. A word that is still face down on the board is refused, ignoring case and spaces. The clue shows on every phone.
+2. The squad gets the number plus one guesses, or no limit for 0. A Guesser taps a word, then confirms it.
+3. Their own word turns over and they can keep going. A Bystander or the other squad's word ends the turn. The Trap loses the game on the spot. After one guess they can end the turn early.
+4. If a clue broke the rules, the other squad's Clue giver taps Flag the clue. The turn ends and they turn over one of their own words for free.
+
+The first squad with all its words turned over wins, even if the other squad found the last one. When it ends every phone shows the whole key with the Trap ringed, and Play again deals a new board with the other squad starting.
+
 ## How a game runs
 
 1. Open PartyBox on the big screen and pick **Host game**. It shows a 6 digit room code.
@@ -95,7 +110,7 @@ Rooms use Supabase Realtime broadcast and need no tables. The `vercel.json` rewr
 |---|---|
 | `npm run dev` | dev server |
 | `npm test` | engine and room unit tests plus a 600 game bot playtest |
-| `npm run e2e` | Playwright end to end tests: Master Master with a host and two phones (deal, private draw, penalty, undo), Bridge Command with five phones (secret roles, a vote, a private discard and enact), Count Up with three phones holding private hands through a level, then a mistake that deals the same level again, and Frequency with two teams of two (private target, dragged needle, left or right call, reveal). Run `npx playwright install chromium` once first |
+| `npm run e2e` | Playwright end to end tests: Master Master with a host and two phones (deal, private draw, penalty, undo), Bridge Command with five phones (secret roles, a vote, a private discard and enact), Count Up with three phones holding private hands through a level, then a mistake that deals the same level again, Frequency with two teams of two (private target, dragged needle, left or right call, reveal), and Secret Names with four phones (squads, the private key, clues, guesses, a flag and the trap). Run `npx playwright install chromium` once first |
 | `npm run typecheck` | TypeScript check |
 | `npm run lint` | oxlint |
 | `npm run build` | production build |
@@ -141,6 +156,15 @@ src/
     index.ts                    the game's bundle
     theme.css                   the hi-fi tuner look
     ui/                         the dial with its sliding cover and draggable needle, setup, turn screens, reveal, end, rules
+  games/secret-names/
+    engine.ts                   pure rules engine: the board, the secret key, clues, guesses, flags, the trap, hide/reveal
+    engine.test.ts              unit tests for every rule, the word bank and that guessers never get the key
+    playtest.test.ts            bots play 600 full games across 4 to 12 players and check the invariants
+    module.ts                   plugs the engine into the platform, the key only goes to the two clue givers
+    words.ts                    the 590 word bank and every squad and card name
+    theme.css                   the field radio look
+    index.ts                    the game's bundle
+    ui/                         setup with squads, guesser board, clue giver key and clue box, game over, rules
   platform/                     shared by every game: rooms, host and phone pages, name form, rules drawer
     room.ts                     host and phone room hooks, per player secrets locked for each phone
     room.test.ts                secrets per player, the host's own view, moves checked by the game

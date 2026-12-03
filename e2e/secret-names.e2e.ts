@@ -1,0 +1,148 @@
+// plays secret names through the ui: four phones, two squads, a private key, clues, guesses, a flag and the trap
+
+import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+
+// reads the host's saved data straight from the host tab
+const hostData = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('pb:sn:host')!))
+
+// a known key: orange 0-8, teal 9-16, bystanders 17-23, trap 24
+const KEY = [...Array(9).fill('orange'), ...Array(8).fill('teal'), ...Array(7).fill('bystander'), 'trap']
+
+test('two squads play a turn each, a clue gets flagged and the trap ends it', async ({ context }) => {
+  // the host takes the first seat on their own phone
+  const ana = await context.newPage()
+  await ana.setViewportSize({ width: 390, height: 844 })
+  await ana.goto('/games/secret-names/host')
+  await ana.getByLabel('Your name').fill('Ana')
+  await ana.getByRole('button', { name: 'Take a seat' }).click()
+  await expect(ana.getByRole('heading', { name: 'Squads' })).toBeVisible()
+  const { code } = await hostData(ana)
+
+  // three phones join with the code
+  const phones: Page[] = []
+  for (const name of ['Ben', 'Cam', 'Dee']) {
+    const phone = await context.newPage()
+    await phone.setViewportSize({ width: 360, height: 640 })
+    await phone.goto('/play')
+    await phone.getByLabel('Got a room code?').fill(code)
+    await phone.getByRole('button', { name: 'Join game' }).click()
+    await phone.getByLabel('Your name').fill(name)
+    await phone.getByRole('button', { name: 'Take a seat' }).click()
+    await expect(phone.getByText("You're in")).toBeVisible()
+    phones.push(phone)
+  }
+  const [ben, cam, dee] = phones
+  const everyone = [ana, ben, cam, dee]
+  await expect(ana.getByText('4 joined')).toBeVisible()
+
+  // new players fill the smaller squad: ana and cam orange, ben and dee teal
+  const orange = ana.getByRole('region', { name: 'Orange squad' })
+  const teal = ana.getByRole('region', { name: 'Teal squad' })
+  await expect(orange.getByRole('button', { name: 'Move Cam to Teal squad' })).toBeVisible()
+  await expect(teal.getByRole('button', { name: 'Move Dee to Orange squad' })).toBeVisible()
+  // tapping a name moves them, three on one side blocks the start
+  await ana.getByRole('button', { name: 'Move Dee to Orange squad' }).click()
+  await expect(ana.getByRole('button', { name: 'Teal squad needs a clue giver and at least 1 guesser' })).toBeDisabled()
+  await ana.getByRole('button', { name: 'Move Dee to Teal squad' }).click()
+  // ana gives clues for orange, ben for teal
+  await orange.getByRole('button', { name: 'Ana', exact: true }).click()
+  await teal.getByRole('button', { name: 'Ben', exact: true }).click()
+  await ana.getByRole('button', { name: 'Start the game' }).click()
+
+  // fix the key and make orange start so the test knows what's where
+  await expect(ana.getByText('Key card, Clue givers only')).toBeVisible()
+  await ana.evaluate((key) => {
+    const h = JSON.parse(localStorage.getItem('pb:sn:host')!)
+    Object.assign(h.game, { key, starter: 'orange', turn: 'orange' })
+    localStorage.setItem('pb:sn:host', JSON.stringify(h))
+  }, KEY)
+  await ana.reload()
+  const words: string[] = (await hostData(ana)).game.words
+  const W = (i: number) => words[i].toUpperCase()
+  // wait until every phone has the fixed board
+  await expect(ben.getByText(/Ana is giving the Orange squad a clue/)).toBeVisible()
+  for (const p of [cam, dee]) await expect(p.getByText(/Waiting for Ana, the Orange squad Clue giver/)).toBeVisible()
+
+  // guessers never get the key, clue givers only after the privacy gate
+  for (const p of [cam, dee]) {
+    await expect(p.getByText('Key card, Clue givers only')).toHaveCount(0)
+    await expect(p.getByRole('img', { name: /Trap|Bystander/ })).toHaveCount(0)
+    await expect(p.getByRole('img', { name: /, Orange word/ })).toHaveCount(0)
+  }
+  await expect(ben.getByRole('img', { name: /Trap/ })).toHaveCount(0)
+  await ben.getByRole('button', { name: 'Show me the key' }).click()
+  await expect(ben.getByRole('img', { name: /, Trap/ })).toHaveCount(1)
+  await expect(ben.getByRole('img', { name: /, Teal word/ })).toHaveCount(8)
+  await ana.getByRole('button', { name: 'Show me the key' }).click()
+  await expect(ana.getByRole('img', { name: /, Orange word/ })).toHaveCount(9)
+  // covering the key hides it again
+  await ben.getByRole('button', { name: 'Cover the key' }).click()
+  await expect(ben.getByRole('img', { name: /, Trap/ })).toHaveCount(0)
+
+  // a board word is refused as a clue, with the reason
+  await ana.getByLabel('Your clue, one word').fill(` ${words[3]} `)
+  await expect(ana.getByText(`${W(3)} is still on the board, so it can't be the clue.`)).toBeVisible()
+  await ana.getByLabel('Your clue, one word').fill('fruit')
+  await ana.getByRole('button', { name: '1', exact: true }).click()
+  await ana.getByRole('button', { name: 'Send FRUIT 1' }).click()
+
+  // every phone shows the clue and 2 guesses
+  for (const p of everyone) await expect(p.getByText('FRUIT 1', { exact: true })).toBeVisible()
+  await expect(cam.getByText('2 of 2', { exact: true })).toBeVisible()
+  // the other squad can't guess and end turn needs a guess first
+  await expect(dee.getByRole('button', { name: words[0], exact: true })).toHaveCount(0)
+  await expect(cam.getByRole('button', { name: 'End our turn (make 1 guess first)' })).toBeDisabled()
+
+  // cam picks an orange word, with a confirm step
+  await cam.getByRole('button', { name: words[0], exact: true }).click()
+  await cam.getByRole('button', { name: `Guess ${W(0)}` }).click()
+  await expect(dee.getByText(`Cam picked ${W(0)}: their own word.`)).toBeVisible()
+  await expect(cam.getByText('8 left', { exact: true })).toHaveCount(2)
+  await expect(cam.getByText('1 of 2', { exact: true })).toBeVisible()
+  // then a bystander, which ends the turn
+  await cam.getByRole('button', { name: words[20], exact: true }).click()
+  await cam.getByRole('button', { name: `Guess ${W(20)}` }).click()
+  await expect(dee.getByText(`Cam picked ${W(20)}: a Bystander. Turn over.`)).toBeVisible()
+  await expect(dee.getByText(/Waiting for Ben, the Teal squad Clue giver/)).toBeVisible()
+
+  // teal's turn: ben gives a clue with no limit, dee finds a teal word
+  await ben.getByLabel('Your clue, one word').fill('skyward')
+  await ben.getByRole('button', { name: '0', exact: true }).click()
+  await ben.getByRole('button', { name: 'Send SKYWARD 0' }).click()
+  await expect(dee.getByText('No limit', { exact: true })).toBeVisible()
+  await dee.getByRole('button', { name: words[9], exact: true }).click()
+  await dee.getByRole('button', { name: `Guess ${W(9)}` }).click()
+  await expect(dee.getByText('7 left', { exact: true })).toBeVisible()
+
+  // ana flags teal's clue, the turn ends and she turns over an orange word for free
+  await ana.getByRole('button', { name: 'Flag the clue' }).click()
+  await ana.getByRole('button', { name: 'Yes, flag the clue' }).click()
+  await expect(dee.getByText('Ana flagged the Teal squad clue. Their turn is over.')).toBeVisible()
+  await expect(dee.getByRole('button', { name: words[10], exact: true })).toHaveCount(0)
+  await ana.getByRole('button', { name: `${words[1]}, Orange word` }).click()
+  await ana.getByRole('button', { name: `Turn over ${W(1)}` }).click()
+  await expect(cam.getByText(`Ana turned over ${W(1)} for free.`)).toBeVisible()
+  await expect(cam.getByText('7 left', { exact: true })).toHaveCount(2)
+
+  // back to orange, cam hits the trap and teal wins
+  await ana.getByLabel('Your clue, one word').fill('danger')
+  await ana.getByRole('button', { name: '2', exact: true }).click()
+  await ana.getByRole('button', { name: 'Send DANGER 2' }).click()
+  await cam.getByRole('button', { name: words[24], exact: true }).click()
+  await cam.getByRole('button', { name: `Guess ${W(24)}` }).click()
+  for (const p of everyone) {
+    await expect(p.getByRole('heading', { name: 'Teal squad wins' })).toBeVisible()
+    await expect(p.getByText(`Orange squad picked the Trap: ${W(24)}.`)).toBeVisible()
+    // the whole key now shows on every phone
+    await expect(p.getByRole('img', { name: /, Bystander/ })).toHaveCount(7)
+  }
+
+  // the host deals a new board and teal starts this time
+  await ana.getByRole('button', { name: 'Play again' }).click()
+  await expect(dee.getByText(/Waiting for Ben, the Teal squad Clue giver/)).toBeVisible()
+  const g = (await hostData(ana)).game
+  expect(g.starter).toBe('teal')
+  expect(g.key.filter((k: string) => k === 'teal')).toHaveLength(9)
+  expect(new Set(g.words).size).toBe(25)
+})
