@@ -48,7 +48,7 @@ test('the host and two phones play a turn', async ({ context }) => {
   await ana.getByRole('button', { name: /YOUR TURN/ }).click()
   await expect(ana.getByRole('heading', { name: 'Sky High' })).toBeVisible()
   await expect(ana.getByText('Only you can see this')).toBeVisible()
-  await expect(ben.getByText(/drawing/)).toBeVisible()
+  await expect(ben.getByRole('heading', { name: /Ana's turn.*drawing/ })).toBeVisible()
   await expect(ben.getByText('Sky High')).toHaveCount(0)
   await expect(cam.getByText('Sky High')).toHaveCount(0)
 
