@@ -4,6 +4,19 @@ Party card games for playing in person when you don't have the box. A TV or lapt
 
 The first game is **Master Master**: draw a card on your turn (only you see it), grab Master powers you keep all game, follow the two Master Rules on the table, and own up when you mess up by drawing a penalty. Hit the penalty limit and you're out. The last two players standing win.
 
+## Bridge Command
+
+A hidden role game for 5 to 10 players. Everyone is aboard a starship. Most players are Loyal Crew, a few are secret Mutineers, and one of them is the Traitor who leads them. The Crew win by enacting 5 Crew directives or ejecting the Traitor. The Mutineers win with 6 Mutiny directives, or by getting the Traitor elected First Officer once 3 Mutiny directives are in.
+
+How a round works:
+
+1. The Captain (rotates clockwise, first one is random) nominates a First Officer. Players blocked by term limits show greyed out with the reason.
+2. Everyone still aboard votes Yes or No. Votes stay hidden until the last one is in, then every phone shows who voted what. A tie fails. Three failed votes in a row enact the top directive with no power.
+3. If it passes, the Captain privately sees 3 directives and scraps 1, the First Officer privately sees the other 2, scraps 1 and enacts 1. After 5 Mutiny directives the First Officer can ask the Captain to veto both.
+4. Some Mutiny directives give the Captain a power, depending on the player count: Scan loyalty, Peek at the next 3 directives, Pick the next Captain, or Eject a player.
+
+Roles, hands, discards, the draw order, scan results and peeks only ever go to the phone that should see them, and every role is shown to everyone when the game ends.
+
 ## How a game runs
 
 1. Open PartyBox on the big screen and pick **Host game**. It shows a 6 digit room code.
@@ -56,7 +69,7 @@ Rooms use Supabase Realtime broadcast and need no tables. The `vercel.json` rewr
 |---|---|
 | `npm run dev` | dev server |
 | `npm test` | engine and room unit tests plus a 600 game bot playtest |
-| `npm run e2e` | Playwright end to end test: a table and three phones join, deal, draw privately, take a penalty and undo (run `npx playwright install chromium` once first) |
+| `npm run e2e` | Playwright end to end tests: Master Master with a host and two phones (deal, private draw, penalty, undo), and Bridge Command with five phones (secret roles, a vote, a private discard and enact). Run `npx playwright install chromium` once first |
 | `npm run typecheck` | TypeScript check |
 | `npm run lint` | oxlint |
 | `npm run build` | production build |
@@ -76,6 +89,15 @@ src/
     room.test.ts                who can act, what phones see, the card lock
     settings.ts                 custom rules and hosting defaults
     ui/                         phone, setup, rules, settings screens
+  games/bridge-command/
+    engine.ts                   pure rules engine with hide/reveal for roles, hands, votes, scans and peeks
+    engine.test.ts              unit tests for every rule (roles, term limits, chaos, veto, powers, secrets)
+    playtest.test.ts            bots play 600 full games across 5 to 10 players and check the invariants
+    module.ts                   plugs the engine into the platform
+    words.ts                    every role, card and power name and the goal wording
+    theme.css                   the starship bridge look, scoped to the game
+    index.ts                    the game's bundle
+    ui/                         setup, phone screen and rules
   platform/                     shared by every game: rooms, host and phone pages, name form, rules drawer
     room.ts                     host and phone room hooks, per player secrets locked for each phone
     room.test.ts                secrets per player, the host's own view, moves checked by the game
@@ -83,7 +105,7 @@ src/
   lib/                          storage helpers and sound effects
   pages/                        PartyBox home, join and account pages
 supabase/migrations/            tables and row level security for accounts
-e2e/                            Playwright end to end test
+e2e/                            Playwright end to end tests, one per game
 ```
 
 Adding a game means a new folder under `src/games/` and one entry in `registry.ts`. The folder exports a bundle: a pure engine (`create`, `reduce`, and `hide`/`reveal` for anything private), a setup screen, a phone screen and a rules page. The platform handles the room code, seats, syncing, locking each player's secrets for their own phone, host tools and the routes `/games/<id>/host`, `/games/<id>/rules` and `/play/<code>`.
