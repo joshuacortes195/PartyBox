@@ -2,9 +2,12 @@
 // and checks the game never breaks after every single action
 
 import { describe, expect, it } from 'vitest'
-import { MAX_LIVES, MAX_STARS, createGame, lowestHeld, reduce } from './engine'
+import { START, createGame, lowestHeld, reduce } from './engine'
 import type { Action, GameState } from './engine'
 import { countUp } from './module'
+
+// after this many mistakes on one level the bots stop guessing and play it clean
+const MAX_TRIES = 3
 
 // tiny seeded random for the bots themselves
 function bot(seed: number) {
@@ -20,13 +23,8 @@ function nextMove(s: GameState, r: () => number, care: number): [Action, string]
   const pick = <T,>(xs: T[]) => xs[Math.floor(r() * xs.length)]
   const holding = s.players.filter((p) => p.hand.length)
 
-  // an open vote gets answered, mostly yes
-  if (s.vote) {
-    const waiting = s.players.filter((p) => !s.vote!.agreed.includes(p.id))
-    return [{ type: 'vote', agree: r() < 0.75 }, pick(waiting).id]
-  }
-  // sometimes someone asks for a star, even when there are none (should be ignored)
-  if (r() < 0.04) return [{ type: 'suggest' }, pick(s.players).id]
+  // sometimes an old star move shows up from a stale phone (should be ignored)
+  if (r() < 0.02) return [{ type: 'suggest' } as unknown as Action, pick(s.players).id]
   // focus pauses: someone not focused yet taps, now and then a repeat tap or an early play
   if (s.phase === 'focus') {
     if (r() < 0.1 && holding.length) return [{ type: 'play', card: holding[0].hand[0] }, holding[0].id]
@@ -39,8 +37,10 @@ function nextMove(s: GameState, r: () => number, care: number): [Action, string]
     return [{ type: 'play', card: p.hand[1] ?? s.pile[s.pile.length - 1] ?? 1 }, p.id]
   }
   // careful bots play the true lowest card, careless ones play whoever moves first
+  // once a level has gone wrong a few times the table slows down and gets it right
   const low = lowestHeld(s)
-  const who = r() < care ? holding.find((p) => p.hand[0] === low)! : pick(holding)
+  const sharp = s.levelMistakes >= MAX_TRIES || r() < care
+  const who = sharp ? holding.find((p) => p.hand[0] === low)! : pick(holding)
   return [{ type: 'play', card: who.hand[0] }, who.id]
 }
 
@@ -48,10 +48,10 @@ function nextMove(s: GameState, r: () => number, care: number): [Action, string]
 function check(s: GameState, before: GameState, a: Action) {
   const n = s.players.length
   const held = s.players.flatMap((p) => p.hand)
-  const all = [...held, ...s.pile, ...s.gone.map((t) => t.card)]
+  const all = [...held, ...s.pile]
   // no card shows up twice anywhere
   expect(new Set(all).size).toBe(all.length)
-  // every card dealt this level is in a hand, on the pile or thrown out (unless the game just ended)
+  // every card dealt on this deal is in a hand or on the pile (unless the game just ended)
   if (s.phase !== 'won') expect(all.length).toBe(n * s.level)
   // the pile only goes up, so every card still held is above the top
   for (let i = 1; i < s.pile.length; i++) expect(s.pile[i]).toBeGreaterThan(s.pile[i - 1])
@@ -62,44 +62,63 @@ function check(s: GameState, before: GameState, a: Action) {
     expect(p.hand).toEqual([...p.hand].sort((x, y) => x - y))
     expect(p.count).toBe(p.hand.length)
   }
-  // lives and stars stay inside the caps
-  expect(s.lives).toBeGreaterThanOrEqual(0)
-  expect(s.lives).toBeLessThanOrEqual(MAX_LIVES)
-  expect(s.stars).toBeGreaterThanOrEqual(0)
-  expect(s.stars).toBeLessThanOrEqual(MAX_STARS)
-  if (s.phase !== 'lost') expect(s.lives).toBeGreaterThan(0)
+  // progress is never lost: the level only goes up, by one at a time, and stays in range
+  expect(s.level).toBeGreaterThanOrEqual(before.level)
+  expect(s.level - before.level).toBeLessThanOrEqual(1)
+  expect(s.level).toBeLessThanOrEqual(s.lastLevel)
+  // the mistake counts only grow, and only together
+  expect(s.mistakes).toBeGreaterThanOrEqual(before.mistakes)
+  expect(s.mistakes - before.mistakes).toBeLessThanOrEqual(1)
+  expect(s.levelMistakes).toBeLessThanOrEqual(s.mistakes)
+  // a mistake re-deals the same level: back to focus with full hands and an empty pile
+  if (s.mistakes > before.mistakes) {
+    expect(s.level).toBe(before.level)
+    expect(s.levelMistakes).toBe(before.levelMistakes + 1)
+    expect(s.phase).toBe('focus')
+    expect(s.pile).toEqual([])
+    for (const p of s.players) expect(p.hand).toHaveLength(s.level)
+    expect(s.event?.lower.length).toBeGreaterThan(0)
+  }
+  // a new level starts its try count over
+  if (s.level > before.level) expect(s.levelMistakes).toBe(0)
+  // there's no losing, only focus, play or won
+  expect(['focus', 'play', 'won']).toContain(s.phase)
   // play only happens when unlocked
-  if (a.type === 'play' && (before.phase !== 'play' || before.vote)) expect(s).toBe(before)
+  if (a.type === 'play' && before.phase !== 'play') expect(s).toBe(before)
   // the public copy never carries a card someone still holds
   const pub = countUp.hide!(s).pub
   for (const p of pub.players) expect(p.hand).toEqual([])
 }
 
 describe('bot playtest', () => {
-  it('plays 600 full games across every table size and every one ends in a win or a loss', () => {
-    const ends = { won: 0, lost: 0 }
+  it('plays 600 full games across every table size and every one ends in a win', () => {
+    const wins = { 2: 0, 3: 0, 4: 0 } as Record<number, number>
+    let mistakes = 0
     for (let seed = 1; seed <= 600; seed++) {
       const r = bot(seed)
       const n = 2 + (seed % 3)
-      // some tables are sharp, some are sloppy, so both wins and losses get played out
+      // some tables are sharp, some are sloppy, so plenty of mistakes get played out
       const care = [0.5, 0.97, 1][seed % 3 === 0 ? 2 : seed % 2]
       let s = createGame({ players: Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `P${i}` })) }, seed)
 
       // play until the game ends, with a hard cap so a stuck game fails loudly
       let steps = 0
-      while (s.phase !== 'won' && s.phase !== 'lost' && steps < 20000) {
+      while (s.phase !== 'won' && steps < 20000) {
         const [a, from] = nextMove(s, r, care)
         const next = reduce(s, a, from)
         check(next, s, a)
         s = next
         steps++
       }
-      expect(s.phase === 'won' || s.phase === 'lost', `seed ${seed} never finished`).toBe(true)
-      ends[s.phase as 'won' | 'lost']++
+      expect(s.phase, `seed ${seed} never finished`).toBe('won')
+      // the win only comes after the last level for this table size
+      expect(s.level).toBe(START[n].levels)
+      wins[n]++
+      mistakes += s.mistakes
     }
-    expect(ends.won + ends.lost).toBe(600)
-    // both endings really happen
-    expect(ends.won).toBeGreaterThan(0)
-    expect(ends.lost).toBeGreaterThan(0)
+    expect(wins[2] + wins[3] + wins[4]).toBe(600)
+    for (const n of [2, 3, 4]) expect(wins[n]).toBeGreaterThan(0)
+    // mistakes and re-deals really happen along the way
+    expect(mistakes).toBeGreaterThan(0)
   }, 120_000)
 })
