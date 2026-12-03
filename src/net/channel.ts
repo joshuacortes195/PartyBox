@@ -1,4 +1,4 @@
-// the link between the center screen and the phones in one room
+// the link between the host phone and the other phones in one room
 // uses supabase realtime when keys are set, otherwise BroadcastChannel between tabs on one computer
 
 import { getSupabase, hasBackend } from './supabase'

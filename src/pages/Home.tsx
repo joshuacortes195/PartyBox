@@ -39,7 +39,7 @@ export default function Home() {
         <section className="flex flex-wrap items-center gap-12">
           <div className="flex min-w-0 flex-[999_1_480px] flex-col gap-6">
             <h1 className="m-0 font-display text-6xl font-extrabold leading-[0.95] tracking-tight sm:text-[76px]">Game night,<br />no box needed.</h1>
-            <p className="m-0 max-w-[520px] text-xl leading-normal text-fog">Put the table on the big screen. Everyone else plays from their phone.</p>
+            <p className="m-0 max-w-[520px] text-xl leading-normal text-fog">One phone hosts and plays. Everyone else joins on their own phone with a code.</p>
           </div>
           <div className="flex-[1_1_340px]"><JoinForm /></div>
         </section>

@@ -364,7 +364,7 @@ export function reduce(s: GameState, a: Action): GameState {
 // what a rule card reads right now, blanks show what was written
 export const ruleText = (r: RuleCard) => (r.blank ? r.written ?? 'Blank rule, being written...' : r.text)
 
-// ---------- host only moves, done from the table screen, never sent by phones ----------
+// ---------- host only moves, done from the host tools, never sent by other phones ----------
 
 // skips whoever's turn it is (phone died, they wandered off), their drawn card goes to the discard
 export function hostSkip(s: GameState): GameState {

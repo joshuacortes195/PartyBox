@@ -1,8 +1,8 @@
-// keeps the screen awake during a game and handles full screen on the tv
+// keeps the screen awake during a game and handles full screen
 
 import { useEffect, useState } from 'react'
 
-// stops the tv or phone from dimming and locking while a game is going
+// stops the phone from dimming and locking while a game is going
 export function useWakeLock(active: boolean) {
   useEffect(() => {
     if (!active || !('wakeLock' in navigator)) return

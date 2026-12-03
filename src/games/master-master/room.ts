@@ -1,5 +1,5 @@
-// keeps a master master room in sync, the center screen owns the real game
-// and every phone just sends actions and draws whatever state comes back
+// keeps a master master room in sync, the host's phone owns the real game
+// and every other phone just sends actions and draws whatever state comes back
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { openChannel } from '../../net/channel'
@@ -12,7 +12,7 @@ import type { Action, GameConfig, GameState, MainCard } from './engine'
 
 export interface LobbyPlayer { id: string; name: string }
 
-// what the center screen sends to every phone
+// what the host sends to every phone
 export interface Snapshot {
   gameId: 'master-master'
   code: string
@@ -39,6 +39,8 @@ export interface HostData {
   keys?: Record<string, JsonWebKey>
   // recent action ids per phone, so a resent action only counts once
   acks?: Record<string, string[]>
+  // the host's own player id, the host plays too
+  hostId?: string
 }
 
 const HOST_KEY = 'pb:mm:host'
@@ -92,6 +94,8 @@ export function publicGame(game: GameState): GameState {
 async function buildSnapshot(h: HostData, run: string, rev: number, hostPair: KeyPair | null): Promise<Snapshot> {
   const base = { gameId: 'master-master' as const, code: h.code, run, rev, lobby: h.lobby, acks: h.acks, hostKey: hostPair?.pub }
   const drawn = h.game?.drawn
+  // the host's own card never leaves the host's phone
+  if (h.game && drawn && drawn.playerId === h.hostId) return { ...base, game: publicGame(h.game) }
   const phoneKey = drawn ? h.keys?.[drawn.playerId] : undefined
   // ponytail: a phone with no key (plain http wifi address) gets its card in the open, everyone is on https once deployed
   if (!h.game || !drawn || !hostPair || !phoneKey) return { ...base, game: h.game }
@@ -103,8 +107,8 @@ async function buildSnapshot(h: HostData, run: string, rev: number, hostPair: Ke
   }
 }
 
-// the center screen's side of the room
-export function useHostRoom(code: string) {
+// the host's side of the room, the host also sits at the table as a player
+export function useHostRoom(code: string, hostId: string) {
   const [data, setData] = useState<HostData>(() => {
     // pick up a game that was running in this browser if the code matches
     const saved = load<HostData | null>(HOST_KEY, null)
@@ -175,9 +179,14 @@ export function useHostRoom(code: string) {
   const skip = useCallback(() => hostMove(hostSkip), [hostMove])
   const remove = useCallback((id: string) => hostMove((g) => hostRemove(g, id)), [hostMove])
 
+  // the host takes a seat like everyone else
+  const join = useCallback((name: string) => setData((h) => ({ ...applyMsg(h, { t: 'hello', from: hostId, name }), hostId })), [hostId])
+  // the host's own moves skip the network and go straight into the game
+  const act = useCallback((action: Action) => setData((h) => applyMsg(h, { t: 'act', from: hostId, action })), [hostId])
+
   const kick = useCallback((id: string) => setData((h) => ({ ...h, lobby: h.lobby.filter((p) => p.id !== id) })), [])
 
-  return { ...data, canUndo: data.history.length > 0, start, playAgain, toSetup, undo, kick, skip, remove }
+  return { ...data, canUndo: data.history.length > 0, start, playAgain, toSetup, undo, kick, skip, remove, join, act }
 }
 
 // this tab's player id, kept per tab so several tabs on one computer can each be a player
@@ -249,7 +258,7 @@ export function usePhoneRoom(code: string, name: string | null) {
       hello,
     )
     chan.current = ch
-    // keep saying hello until the center screen answers
+    // keep saying hello until the host answers
     const id = setInterval(() => {
       if (!gotState.current) hello()
       if (gotState.current && Date.now() - lastHeard.current > 10000) {

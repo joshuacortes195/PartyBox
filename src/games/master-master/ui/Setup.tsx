@@ -11,12 +11,13 @@ import RuleArt from './RuleArt'
 
 interface Props {
   code: string
+  me: string
   lobby: LobbyPlayer[]
   kick: (id: string) => void
   onStart: (config: Omit<GameConfig, 'seed'>) => void
 }
 
-export default function Setup({ code, lobby, kick, onStart }: Props) {
+export default function Setup({ code, me, lobby, kick, onStart }: Props) {
   const [defaults, setDefaults] = useHostDefaults()
   const [custom] = useCustomRules()
   const [mode, setMode] = useState<Mode>(defaults.mode)
@@ -70,21 +71,22 @@ export default function Setup({ code, lobby, kick, onStart }: Props) {
               <h2 className="m-0 font-serif text-3xl font-extrabold">Players</h2>
               <span className="font-extrabold text-ink-soft">{lobby.length} seated · 3 needed</span>
             </div>
-            {lobby.length === 0 && <p className="m-0 rounded-[10px] border-2 border-dashed border-tan p-4 font-bold text-ink-soft">Waiting for phones. Open {location.host}/play and type the code.</p>}
+            {lobby.length === 1 && <p className="m-0 rounded-[10px] border-2 border-dashed border-tan p-4 font-bold text-ink-soft">Waiting for phones. Open {location.host}/play and type the code.</p>}
             <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
               {lobby.map((p) => (
                 <li key={p.id} className={`anim-rise flex items-center gap-3 rounded-[10px] p-3 ${p.id === firstId ? 'bg-gold' : 'bg-paper'}`}>
-                  <span className="flex-1 text-lg font-extrabold">{p.name}</span>
+                  <span className="flex-1 text-lg font-extrabold">{p.name}{p.id === me ? ' (you)' : ''}</span>
                   {p.id === firstId ? (
                     <span className="rounded-full bg-wood-dark px-2.5 py-1 text-sm font-extrabold text-gold">Goes first</span>
                   ) : (
                     <button type="button" onClick={() => setFirst(p.id)} className="rounded-full border-2 border-ink px-2.5 py-0.5 text-sm font-extrabold">Go first</button>
                   )}
-                  <button type="button" onClick={() => kick(p.id)} aria-label={`Remove ${p.name}`} className="h-9 w-9 rounded-lg font-extrabold text-berry">✕</button>
+                  {/* the host can't kick themselves */}
+                  {p.id !== me && <button type="button" onClick={() => kick(p.id)} aria-label={`Remove ${p.name}`} className="h-9 w-9 rounded-lg font-extrabold text-berry">✕</button>}
                 </li>
               ))}
             </ul>
-            <p className="m-0 rounded-[10px] border-2 border-dashed border-tan p-3.5 font-bold text-ink-soft">Everyone plays on their own phone. Join with the code above.</p>
+            <p className="m-0 rounded-[10px] border-2 border-dashed border-tan p-3.5 font-bold text-ink-soft">You're playing too. Everyone else joins on their own phone with the code above.</p>
             <button type="button" disabled={lobby.length < 2} onClick={() => setFirst(lobby[Math.floor(Math.random() * lobby.length)].id)} className="self-start rounded-full border-2 border-ink px-3.5 py-2.5 text-[15px] font-extrabold">Pick first player at random</button>
           </section>
 

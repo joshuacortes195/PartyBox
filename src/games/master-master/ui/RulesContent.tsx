@@ -19,7 +19,7 @@ export default function RulesContent({ limit = 7 }: Props) {
   return (
     <div className="flex flex-col gap-5 font-round">
       <Section id="setup" step="1 · QUICK OVERVIEW AND SETUP" title="Draw a card and follow it">
-        <p className="m-0 text-lg leading-relaxed">3 to 10 players, about 30 minutes. A TV or laptop is the table. Everyone joins on their own phone with the 6 digit code. On your turn, tap Draw. Only you see the card, so read it and do what it says. Two Master Rules stay on the table all game. Break one and you draw a penalty.</p>
+        <p className="m-0 text-lg leading-relaxed">3 to 10 players, about 30 minutes. Whoever starts the game is the host and plays too. Everyone else joins on their own phone with the 6 digit code. On your turn, tap Draw. Only you see the card, so read it and do what it says. Two Master Rules stay on the table all game. Break one and you draw a penalty.</p>
       </Section>
 
       <Section id="cards" step="2 · THE 3 CARD TYPES" title="Master, Activity, Action">
