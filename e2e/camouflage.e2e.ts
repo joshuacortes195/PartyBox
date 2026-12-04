@@ -146,4 +146,27 @@ test('three players get a secret card, give clues, catch the hider and see the w
   // a fresh round locks got it again until the card is held
   await expect(ben.getByRole('button', { name: 'Look at your card first' })).toBeDisabled()
   expect((await hostData(ana)).game.round).toBe(2)
+
+  // ben's phone dies, the host removes him from the menu with a confirm
+  await ana.getByRole('button', { name: 'Menu and host tools' }).click()
+  await ana.getByRole('button', { name: 'Remove a player who left' }).click()
+  // the host can't pick themselves
+  await expect(ana.getByRole('button', { name: 'Ana', exact: true })).toHaveCount(0)
+  await ana.getByRole('button', { name: 'Ben', exact: true }).click()
+  await expect(ana.getByText('That leaves fewer than 3 players, so the game ends.', { exact: false })).toBeVisible()
+  await ana.waitForTimeout(450)
+  await ana.getByRole('button', { name: 'Yes, remove Ben' }).click()
+
+  // only 2 are left, so the game ends and everyone hears why
+  for (const p of [ana, cam]) {
+    await expect(p.getByText('Ben left the game')).toBeVisible()
+    await expect(p.getByText('Not enough players to keep going')).toBeVisible()
+  }
+  await expect(ben.getByRole('heading', { name: "You're out of this game" })).toBeVisible()
+  // ana has the top score among the players still in, ben's 2 stays on the board but can't win
+  await expect(ana.getByText('You win')).toBeVisible()
+  await expect(cam.getByText('Ana wins')).toBeVisible()
+  const end = (await hostData(ana)).game
+  expect(end.players.find((p: { name: string }) => p.name === 'Ben').left).toBe(true)
+  expect(end.endReason).toBe('too-few')
 })

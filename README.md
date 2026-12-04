@@ -44,6 +44,8 @@ How a round works:
 4. Wrong player accused: the Hider gets away and scores 2. Hider accused: they get 1 guess at the word on the grid (2 with 3 players). Right is 1 point for the Hider, wrong is 2 points for everyone else.
 5. The word and the Hider are shown to everyone. The Hider goes first next round. First to 5 points wins, or the host picks Free play.
 
+If a phone dies for good, the host can take that player out from the menu with Remove a player who left. If they were the Hider, the round is called off with no points. Their score stays on the board marked left, and with fewer than 3 players left the game ends and the top score among the rest wins.
+
 The secret word and who the Hider is never go into the public copy of the game until they're revealed. There are 34 topic cards and none repeats until all have been played.
 
 ## Count Up
@@ -140,7 +142,7 @@ Rooms use Supabase Realtime broadcast and need no tables. The `vercel.json` rewr
 |---|---|
 | `npm run dev` | dev server |
 | `npm test` | engine and room unit tests plus a 600 game bot playtest |
-| `npm run e2e` | Playwright end to end tests: Master Master with a host and two phones (deal, private draw, penalty, undo), Bridge Command with five phones (secret roles, a vote, a private discard and enact, play again, removing a player who left), Count Up with three phones holding private hands through a level, then a mistake that deals the same level again, Frequency with two teams of two (private target, dragged needle, left or right call, reveal), Secret Names with four phones (squads, the private key, clues, guesses, a flag and the trap), and Camouflage with three phones (hold to peek, clues in order, hidden votes, the final guess). Run `npx playwright install chromium` once first |
+| `npm run e2e` | Playwright end to end tests: Master Master with a host and two phones (deal, private draw, penalty, undo), Bridge Command with five phones (secret roles, a vote, a private discard and enact, play again, removing a player who left), Count Up with three phones holding private hands through a level, then a mistake that deals the same level again, Frequency with two teams of two (private target, dragged needle, left or right call, reveal), Secret Names with four phones (squads, the private key, clues, guesses, a flag and the trap), and Camouflage with three phones (hold to peek, clues in order, hidden votes, the final guess, removing a player who left). Run `npx playwright install chromium` once first |
 | `npm run typecheck` | TypeScript check |
 | `npm run lint` | oxlint |
 | `npm run build` | production build |
