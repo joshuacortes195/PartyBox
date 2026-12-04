@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { CARDS } from './cards'
-import { COOP_DECK, GOAL_DEFAULT, TIERS, createGame, hide, hostSkip, nextTuner, suddenDeath, pointsFor, reduce, reveal, teamOf, tierFor } from './engine'
+import { COOP_DECK, GOAL_DEFAULT, TIERS, createGame, hide, hostRemove, hostSkip, nameOf, nextTuner, suddenDeath, pointsFor, reduce, reveal, teamOf, tierFor } from './engine'
 import type { Action, GameState, Team } from './engine'
 import { frequency } from './module'
 
@@ -453,5 +453,189 @@ describe('host skip', () => {
     s = hostSkip(s)
     expect(s.phase).toBe('peek')
     expect(s.active).toBe(1)
+  })
+})
+
+describe('host removes a player who left', () => {
+  // every view a phone could get, to prove an old target is nowhere in it
+  const views = (s: GameState) => {
+    const { pub, secrets } = hide(s)
+    return [pub, ...s.players.map((p) => reveal(pub, secrets[p.id]))]
+  }
+
+  it('ignores someone who is not playing and does nothing once the game is over', () => {
+    const s = teams(6)
+    expect(hostRemove(s, 'nobody')).toBe(s)
+    const once = hostRemove(s, 'p5')
+    expect(hostRemove(once, 'p5')).toBe(once)
+    const over = { ...s, phase: 'over' as const }
+    expect(hostRemove(over, 'p3')).toBe(over)
+    expect(frequency.hostRemove).toBe(hostRemove)
+  })
+
+  it('a guesser leaving keeps the turn going with the needle where it is', () => {
+    let s = reduce(teams(6), { type: 'clue', text: 'warm' }, 'p0')
+    s = reduce(s, { type: 'move', angle: 42, at: 1 }, 'p2')
+    const after = hostRemove(s, 'p2')
+    expect(after.phase).toBe('guess')
+    expect(after.needle).toBe(42)
+    expect(after.tunerId).toBe('p0')
+    expect(after.target).toBe(s.target)
+    expect(after.round).toBe(s.round)
+    expect(after.players.map((p) => p.id)).toEqual(['p0', 'p1', 'p3', 'p4', 'p5'])
+    expect(after.moveAt.p2).toBeUndefined()
+    // the one left on the team can still lock it in
+    expect(reduce(after, { type: 'lock' }, 'p4').phase).toBe('call')
+  })
+
+  it('moves from a removed phone are ignored', () => {
+    let s = reduce(teams(6), { type: 'clue', text: 'warm' }, 'p0')
+    s = hostRemove(s, 'p2')
+    expect(reduce(s, { type: 'move', angle: 10, at: 5 }, 'p2')).toBe(s)
+    expect(reduce(s, { type: 'lock' }, 'p2')).toBe(s)
+  })
+
+  it('a caller leaving keeps the call open for the rest of their team', () => {
+    let s = reduce(teams(6), { type: 'clue', text: 'warm' }, 'p0')
+    s = reduce(s, { type: 'lock', angle: 80 }, 'p2')
+    s = hostRemove(s, 'p3')
+    expect(s.phase).toBe('call')
+    expect(reduce(s, { type: 'call', side: 'left' }, 'p1').phase).toBe('reveal')
+  })
+
+  it.each(['peek', 'guess', 'call'] as const)('the tuner leaving in %s drops the card unscored and the same team goes again', (phase) => {
+    let s = teams(6, 10, 3)
+    if (phase !== 'peek') s = reduce(s, { type: 'clue', text: 'warm' }, 'p0')
+    if (phase === 'call') s = reduce(s, { type: 'lock', angle: 30 }, 'p2')
+    expect(s.phase).toBe(phase)
+    const old = s.target!
+    const after = hostRemove(s, 'p0')
+    expect(after.phase).toBe('peek')
+    expect(after.active).toBe(0)
+    // the next tuner on that team
+    expect(after.tunerId).toBe('p2')
+    expect(after.round).toBe(s.round + 1)
+    expect(after.card).not.toEqual(s.card)
+    expect(after.scores).toEqual(s.scores)
+    expect(after.result).toBe(s.result)
+    expect(after.needle).toBe(90)
+    expect(after.clue).toBe('')
+    // the dropped target is gone for good, nobody's view has it
+    expect(after.target).not.toBe(old)
+    for (const v of views(after)) expect(v.target === old).toBe(false)
+    expect(hide(after).pub.target).toBe(null)
+    expect(Object.keys(hide(after).secrets)).toEqual(['p2'])
+    // and the rotation carries on from there
+    const played = next(turn(after, 0, 'right', 120))
+    expect(played.active).toBe(1)
+    expect(played.tunerId).toBe('p1')
+    expect(nextTuner(played, 0)).toBe('p4')
+  })
+
+  it('the tuner leaving on the reveal keeps the result and the next turn goes ahead', () => {
+    let s = turn(teams(6), 0, 'right', 120)
+    s = hostRemove(s, 'p0')
+    expect(s.phase).toBe('reveal')
+    expect(s.result!.tunerId).toBe('p0')
+    expect(nameOf(s, 'p0')).toBe('P0')
+    s = next(s)
+    expect(s.active).toBe(1)
+    expect(s.tunerId).toBe('p1')
+    expect(nextTuner(s, 0)).toBe('p2')
+  })
+
+  it('removing someone earlier in the rotation keeps the same person up next', () => {
+    let s = teams(8)
+    // team 1 is p0 p2 p4 p6, p0 is tuning so p2 is next
+    expect(nextTuner(s, 0)).toBe('p2')
+    s = hostRemove(s, 'p6')
+    expect(nextTuner(s, 0)).toBe('p2')
+    s = next(turn(s, 0, 'right', 120))
+    s = next(turn(s, 0, 'right', 120))
+    expect(s.tunerId).toBe('p2')
+    // p2 is tuning, p4 is next, then p0
+    s = hostRemove(s, 'p0')
+    expect(s.tunerId).toBe('p2')
+    expect(nextTuner(s, 0)).toBe('p4')
+  })
+
+  it('every phone gets a notice with the name of who left', () => {
+    let s = hostRemove(teams(6), 'p3')
+    s = hostRemove(s, 'p5')
+    expect(s.gone).toEqual([{ id: 'p3', name: 'P3', team: 1, seq: 1 }, { id: 'p5', name: 'P5', team: 1, seq: 2 }])
+    expect(hide(s).pub.gone).toHaveLength(2)
+  })
+
+  it('a team down to one player has nobody to guess, the other team wins', () => {
+    let s = reduce(teams(6, 10, 2), { type: 'clue', text: 'warm' }, 'p0')
+    s = { ...s, scores: [6, 2] }
+    s = hostRemove(s, 'p3')
+    expect(s.phase).toBe('guess')
+    s = hostRemove(s, 'p5')
+    expect(s.phase).toBe('over')
+    expect(s.winner).toBe(0)
+    expect(s.ended).toEqual({ why: 'alone', team: 1 })
+    expect(s.scores).toEqual([6, 2])
+    // the card in play never gets shown
+    expect(s.target).toBe(null)
+    expect(s.result).toBe(null)
+    for (const v of views(s)) expect(v.target).toBe(null)
+  })
+
+  it('the active team dropping to one ends it too, even when they were ahead', () => {
+    let s = { ...teams(4), scores: [9, 1] as [number, number] }
+    const old = s.target
+    s = hostRemove(s, 'p2')
+    expect(s.phase).toBe('over')
+    expect(s.winner).toBe(1)
+    expect(s.ended).toEqual({ why: 'alone', team: 0 })
+    expect(JSON.stringify(hide(s))).not.toContain(`"target":${old}`)
+  })
+
+  it('a team with nobody left loses', () => {
+    // three seats fall back to alternating teams, so team 2 is only p1
+    let s = createGame({ players: players(3), mode: 'teams' }, 1)
+    expect(teamOf(s, 1).map((p) => p.id)).toEqual(['p1'])
+    s = hostRemove(s, 'p1')
+    expect(s.phase).toBe('over')
+    expect(s.winner).toBe(0)
+    expect(s.ended).toEqual({ why: 'empty', team: 1 })
+  })
+
+  it('co-op keeps going with 2 or more left', () => {
+    let s = reduce(coop(3), { type: 'clue', text: 'warm' }, 'p0')
+    s = hostRemove(s, 'p2')
+    expect(s.phase).toBe('guess')
+    expect(s.players).toHaveLength(2)
+    expect(reduce(s, { type: 'lock' }, 'p1').phase).not.toBe('guess')
+  })
+
+  it('co-op tuner leaving swaps the card without using up the deck', () => {
+    const s = reduce(coop(3), { type: 'clue', text: 'warm' }, 'p0')
+    const old = s.target
+    const after = hostRemove(s, 'p0')
+    expect(after.phase).toBe('peek')
+    expect(after.tunerId).toBe('p1')
+    expect(after.deckLeft).toBe(s.deckLeft)
+    expect(after.played).toBe(s.played)
+    for (const v of views(after)) expect(v.target === old).toBe(false)
+  })
+
+  it('co-op down to one player ends with the total so far and its rating', () => {
+    let s = coop(2)
+    s = next(turn(s, 95, 'left', 90))
+    expect(s.scores[0]).toBe(3)
+    expect(s.played).toBe(2)
+    s = reduce(s, { type: 'clue', text: 'warm' }, s.tunerId)
+    s = hostRemove(s, 'p0')
+    expect(s.phase).toBe('over')
+    expect(s.ended).toEqual({ why: 'few' })
+    expect(s.winner).toBe(null)
+    expect(s.scores[0]).toBe(3)
+    expect(tierFor(s.scores[0])).toBe('Keep practicing')
+    // only the scored card counts as played
+    expect(s.played).toBe(1)
+    expect(s.target).toBe(null)
+    for (const v of views(s)) expect(v.target).toBe(null)
   })
 })

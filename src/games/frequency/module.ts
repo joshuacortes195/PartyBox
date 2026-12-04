@@ -1,7 +1,7 @@
 // plugs frequency into the platform: how a game starts, who can make which move, and what stays private
 
 import type { GameModule } from '../../platform/types'
-import { MAX_PLAYERS, MIN_PLAYERS, createGame, hide, hostSkip, reduce, reveal } from './engine'
+import { MAX_PLAYERS, MIN_PLAYERS, createGame, hide, hostRemove, hostSkip, reduce, reveal } from './engine'
 import type { Action, GameConfig, GameState } from './engine'
 
 export const frequency: GameModule<GameState, Action, GameConfig> = {
@@ -18,4 +18,6 @@ export const frequency: GameModule<GameState, Action, GameConfig> = {
   // undo would show the target again after the reveal
   undo: false,
   hostSkip,
+  // takes out a player whose phone died
+  hostRemove,
 }

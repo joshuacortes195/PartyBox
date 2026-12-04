@@ -130,6 +130,28 @@ test('two teams play a full turn with a private target and a left or right call'
 
   // no page sideways scroll on the small phone
   expect(await dee.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+
+  // dee's phone dies, the host takes her out, the host can't pick themselves
+  await ana.getByRole('button', { name: 'Menu and host tools' }).click()
+  await ana.getByRole('button', { name: 'Remove a player who left' }).click()
+  await expect(ana.getByRole('button', { name: /^Ana/ })).toBeDisabled()
+  await ana.waitForTimeout(450)
+  await ana.getByRole('button', { name: /^Dee/ }).click()
+  // the confirm ignores taps for a moment after it opens, like a person would wait
+  await ana.waitForTimeout(450)
+  await ana.getByRole('button', { name: 'Yes, remove Dee' }).click()
+
+  // team 2 is down to ben, who can't guess his own clue, so team 1 wins and ben's target never shows
+  for (const p of [ana, ben, cam]) {
+    await expect(p.getByTestId('left-notice')).toHaveText(/Dee left the game/)
+    await expect(p.getByText('Team 2 has nobody left to guess.')).toBeVisible()
+    await expect(p.getByRole('heading', { name: 'Team 1 wins' })).toBeVisible()
+    expect(await wedges(p)).toBe(0)
+  }
+  await expect(dee.getByRole('heading', { name: 'You left the game' })).toBeVisible()
+  // the notice goes away when tapped
+  await cam.getByRole('button', { name: 'OK' }).click()
+  await expect(cam.getByTestId('left-notice')).toHaveCount(0)
 })
 
 test('a tie at the goal is explained, and a phone that joins mid game gets a seat back in setup', async ({ context }) => {

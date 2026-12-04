@@ -72,6 +72,7 @@ How a turn works:
 - **Two teams** (4+ players, 2+ per team, host assigns or shuffles): Team 2 starts at 1, first to the goal wins (host sets 5 to 20, 10 by default). A team that hits the 4 and is still behind goes again right away. A tie at or past the goal keeps going until a turn ends with the scores apart.
 - **All together** (2+ players): a deck of 7 cards, everyone takes a turn as Tuner, a bullseye scores 3 and adds a card. The total gets a rating at the end.
 - The target only ever goes to the Tuner's phone until the reveal, and the deck order and shuffle seed never leave the host.
+- The host can remove a player whose phone died. A Tuner leaving mid turn drops the card unscored (its target never shows) and their team goes again, a team left with 1 player loses, and co-op with 1 player left ends with the total so far.
 
 ## Secret Names
 
@@ -141,7 +142,7 @@ Rooms use Supabase Realtime broadcast and need no tables. The `vercel.json` rewr
 |---|---|
 | `npm run dev` | dev server |
 | `npm test` | engine and room unit tests plus a 600 game bot playtest |
-| `npm run e2e` | Playwright end to end tests: Master Master with a host and two phones (deal, private draw, penalty, undo), Bridge Command with five phones (secret roles, a vote, a private discard and enact, play again, removing a player who left), Count Up with three phones holding private hands through a level, then a mistake that deals the same level again and the host removing players who left, Frequency with two teams of two (private target, dragged needle, left or right call, reveal), Secret Names with four phones (squads, the private key, clues, guesses, a flag and the trap), and Camouflage with three phones (hold to peek, clues in order, hidden votes, the final guess). Run `npx playwright install chromium` once first |
+| `npm run e2e` | Playwright end to end tests: Master Master with a host and two phones (deal, private draw, penalty, undo), Bridge Command with five phones (secret roles, a vote, a private discard and enact, play again, removing a player who left), Count Up with three phones holding private hands through a level, then a mistake that deals the same level again and the host removing players who left, Frequency with two teams of two (private target, dragged needle, left or right call, reveal, removing a player who left), Secret Names with four phones (squads, the private key, clues, guesses, a flag and the trap), and Camouflage with three phones (hold to peek, clues in order, hidden votes, the final guess). Run `npx playwright install chromium` once first |
 | `npm run typecheck` | TypeScript check |
 | `npm run lint` | oxlint |
 | `npm run build` | production build |

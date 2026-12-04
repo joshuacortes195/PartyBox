@@ -25,6 +25,12 @@ export type Phase = 'peek' | 'guess' | 'call' | 'reveal' | 'over'
 
 export interface Player { id: string; name: string; team: Team }
 
+// someone the host took out because their phone died, numbered so each phone shows the notice once
+export interface Gone { id: string; name: string; team: Team; seq: number }
+
+// why a game ended early after a removal: a team with nobody left, a team with nobody to guess, or co-op down to one
+export type EndReason = { why: 'empty' | 'alone'; team: Team } | { why: 'few' }
+
 // what happened on the last turn, shown on the reveal screen
 export interface Result {
   team: Team
@@ -77,6 +83,10 @@ export interface GameState {
   // co-op: cards played so far, bonus cards included
   played: number
   winner: Team | null
+  // players the host removed, oldest first
+  gone: Gone[]
+  // set when a removal ended the game early
+  ended: EndReason | null
   round: number
   seed: number
 }
@@ -149,7 +159,8 @@ export const tierFor = (total: number) => TIERS.find((t) => total >= t.min)!.lab
 
 // players on one team, in seat order
 export const teamOf = (s: GameState, t: Team) => s.players.filter((p) => p.team === t)
-export const nameOf = (s: GameState, id: string) => s.players.find((p) => p.id === id)?.name ?? '?'
+// names of removed players still show up on old results
+export const nameOf = (s: GameState, id: string) => s.players.find((p) => p.id === id)?.name ?? s.gone?.find((p) => p.id === id)?.name ?? '?'
 export const teamName = (t: Team) => `Team ${t + 1}`
 export const other = (t: Team): Team => (t === 0 ? 1 : 0)
 
@@ -231,6 +242,8 @@ export function createGame(config: GameConfig, seed: number): GameState {
     deckLeft: COOP_DECK,
     played: 0,
     winner: null,
+    gone: [],
+    ended: null,
     round: 0,
     seed,
   }
@@ -347,6 +360,57 @@ export function hostSkip(s: GameState): GameState {
     default:
       return s
   }
+}
+
+// keeps a team's tuner rotation pointing at the same next person once a player is taken out
+function dropFromRotation(turns: [number, number], members: Player[], id: string, t: Team): [number, number] {
+  const out: [number, number] = [...turns]
+  const i = members.findIndex((p) => p.id === id)
+  const p = turns[t] % members.length
+  const left = members.length - 1
+  // everyone before the pointer shifts down one, so the pointer does too
+  const at = i < p ? p - 1 : p
+  out[t] = left > 0 ? at % left : 0
+  return out
+}
+
+// host fix for a player whose phone died for good: they leave their team and the tuner rotation
+export function hostRemove(s: GameState, id: string): GameState {
+  const p = s.players.find((x) => x.id === id)
+  if (s.phase === 'over' || !p) return s
+  const players = s.players.filter((x) => x.id !== id)
+  const moveAt = { ...s.moveAt }
+  delete moveAt[id]
+  const gone = [...(s.gone ?? []), { id, name: p.name, team: p.team, seq: (s.gone?.length ?? 0) + 1 }]
+  const turns = dropFromRotation(s.turns, teamOf(s, p.team), id, p.team)
+  const n: GameState = { ...s, players, moveAt, gone, turns }
+  const live = s.phase !== 'reveal'
+
+  // ends the game right here, an unscored card's target is thrown away so nobody ever sees it
+  const end = (ended: EndReason, winner: Team | null): GameState => ({
+    ...n,
+    phase: 'over',
+    ended,
+    winner,
+    target: live ? null : n.target,
+    result: null,
+    // co-op: the card on the table wasn't scored, so it doesn't count as played
+    played: live && s.mode === 'coop' ? Math.max(0, n.played - 1) : n.played,
+  })
+
+  if (s.mode === 'coop') {
+    if (players.length < 2) return end({ why: 'few' }, null)
+  } else {
+    // a team with nobody left, or only one player and so nobody to guess, loses
+    const size = teamOf(n, p.team).length
+    if (size === 0) return end({ why: 'empty', team: p.team }, other(p.team))
+    if (size === 1) return end({ why: 'alone', team: p.team }, other(p.team))
+  }
+
+  // the tuner left before the reveal: the card is dropped unscored and the same team goes again
+  // with its next tuner (in co-op the swapped card doesn't cost the group one of its cards)
+  if (live && id === s.tunerId) return startTurn(n, s.active)
+  return n
 }
 
 // what only the tuner gets before the reveal
