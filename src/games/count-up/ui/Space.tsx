@@ -20,7 +20,7 @@ export const StarField = () => (
 
 // the phone sized column with the stars behind it
 export const Space = ({ children, wide }: { children: React.ReactNode; wide?: boolean }) => (
-  <div className="cu-root relative min-h-[100dvh] overflow-x-hidden">
+  <div className="cu-root relative min-h-[100dvh] overflow-x-clip">
     <StarField />
     <main className={`relative mx-auto flex min-h-[100dvh] w-full flex-col gap-3.5 px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-[18px] ${wide ? 'max-w-3xl' : 'max-w-md'}`}>{children}</main>
   </div>
