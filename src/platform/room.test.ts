@@ -1,7 +1,7 @@
 // tests for the shared room: secrets per player, the host's own view, and moves checked by the game
 
 import { describe, expect, it } from 'vitest'
-import { applyMsg, split, viewFor } from './room'
+import { applyMsg, dropPlayer, split, viewFor } from './room'
 import type { HostData } from './room'
 import type { GameModule } from './types'
 
@@ -51,5 +51,11 @@ describe('shared room', () => {
   it('a game with undo off keeps no history', () => {
     const h = applyMsg({ ...toy, undo: false }, host(), { t: 'act', from: 'a', action: { type: 'bump' } })
     expect(h.history).toHaveLength(0)
+  })
+
+  it('drops a removed player from a saved setup so play again leaves them out', () => {
+    expect(dropPlayer({ players: [{ id: 'a' }, { id: 'b' }], goal: 5 }, 'a')).toEqual({ players: [{ id: 'b' }], goal: 5 })
+    expect(dropPlayer(null, 'a')).toBe(null)
+    expect(dropPlayer({ ids: ['a'] }, 'a')).toEqual({ ids: ['a'] })
   })
 })

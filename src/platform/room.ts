@@ -80,6 +80,13 @@ export function applyMsg<S, A, C>(mod: GameModule<S, A, C>, h: HostData<S, C>, m
   return h
 }
 
+// takes a player out of a saved setup that lists players, leaves any other setup alone
+export function dropPlayer<C>(config: C, id: string): C {
+  if (!config || typeof config !== 'object' || !('players' in config) || !Array.isArray((config as { players: unknown }).players)) return config
+  const players = (config as { players: { id: string }[] }).players
+  return { ...config, players: players.filter((p) => p.id !== id) }
+}
+
 // splits a game into the public copy and everyone's secrets
 export function split<S>(mod: GameModule<S>, game: S) {
   return mod.hide ? mod.hide(game) : { pub: game, secrets: {} as Record<string, unknown> }
@@ -175,7 +182,13 @@ export function useHostRoom<S, A, C>(mod: GameModule<S, A, C>, code: string, hos
 
   // same players and settings, fresh shuffle
   const playAgain = useCallback(() => {
-    setData((h) => (h.lastConfig ? { ...h, game: m.create(h.lastConfig, Date.now() >>> 0), history: [] } : h))
+    setData((h) => {
+      if (!h.lastConfig) return h
+      // too few players left after removals, so back to setup instead of a game that can't start
+      const players = (h.lastConfig as { players?: unknown[] }).players
+      if (Array.isArray(players) && players.length < m.minPlayers) return { ...h, game: null, history: [] }
+      return { ...h, game: m.create(h.lastConfig, Date.now() >>> 0), history: [] }
+    })
   }, [m])
 
   // back to the setup screen, phones stay seated
@@ -194,7 +207,12 @@ export function useHostRoom<S, A, C>(mod: GameModule<S, A, C>, code: string, hos
     })
   }, [m])
   const skip = useCallback(() => m.hostSkip && hostMove(m.hostSkip), [hostMove, m])
-  const remove = useCallback((id: string) => m.hostRemove && hostMove((g) => m.hostRemove!(g, id)), [hostMove, m])
+  const remove = useCallback((id: string) => {
+    if (!m.hostRemove) return
+    hostMove((g) => m.hostRemove!(g, id))
+    // a removed player also leaves the lobby and the saved setup, so play again doesn't deal their dead phone back in
+    setData((h) => ({ ...h, lobby: h.lobby.filter((p) => p.id !== id), lastConfig: dropPlayer(h.lastConfig, id) }))
+  }, [hostMove, m])
 
   // the host takes a seat like everyone else
   const join = useCallback((name: string) => setData((h) => ({ ...applyMsg(m, h, { t: 'hello', from: hostId, name }), hostId })), [hostId, m])
