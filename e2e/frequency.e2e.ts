@@ -183,6 +183,8 @@ test('a tie at the goal is explained, and a phone that joins mid game gets a sea
   // the host ends the game, the late phone gets the free seat on its own
   await ana.getByRole('button', { name: 'Menu and host tools' }).click()
   await ana.getByRole('button', { name: 'End game and go back to setup' }).click()
+  // a confirm ignores taps for a moment after it opens, like a person would wait
+  await ana.waitForTimeout(450)
   await ana.getByRole('button', { name: 'Yes, end this game' }).click()
   await expect(eve.getByText("You're in")).toBeVisible({ timeout: 10_000 })
   await expect(ana.getByText('5 joined')).toBeVisible()

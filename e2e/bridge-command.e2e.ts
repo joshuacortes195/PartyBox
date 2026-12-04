@@ -128,6 +128,8 @@ test('five players get secret roles, enact a directive, play again and lose a pl
   // play again: the new game's news shows from its very first vote
   await ana.getByRole('button', { name: 'Menu and host tools' }).click()
   await ana.getByRole('button', { name: 'Play again' }).click()
+  // a confirm ignores taps for a moment after it opens, like a person would wait
+  await ana.waitForTimeout(450)
   await ana.getByRole('button', { name: 'Yes, deal new roles' }).click()
   for (const p of everyone) await tap(p, "I'm ready")
   const byName: Record<string, Page> = { Ana: ana, Ben: ben, Cam: cam, Dee: dee, Eve: eve }

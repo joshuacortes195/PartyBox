@@ -5,6 +5,7 @@ import { Link } from 'react-router'
 import { prettyCode } from '../../../lib/storage'
 import { useWakeLock } from '../../../lib/screen'
 import RulesDrawer from '../../../platform/RulesDrawer'
+import { shieldTaps } from '../../../platform/tapShield'
 import type { HostTools, ScreenProps } from '../../../platform/types'
 import { CREW_TO_WIN, MUTINY_TO_WIN, ineligibleReason, living, nameOf, playerById, powerTrack, vetoUnlocked } from '../engine'
 import type { Action, BcEvent, Card, GameState, Player, Role } from '../engine'
@@ -208,12 +209,12 @@ function Bridge({ game, me, code, act, host }: { game: GameState; me: Player; co
           {ending === 'again' ? (
             <button type="button" onClick={() => { host.playAgain(); setMenu(false); setEnding(null) }} className={PRIMARY}>Yes, deal new roles</button>
           ) : (
-            <button type="button" onClick={() => setEnding('again')} className={SECONDARY}>Play again</button>
+            <button type="button" onClick={() => { shieldTaps(); setEnding('again') }} className={SECONDARY}>Play again</button>
           )}
           {ending === 'setup' ? (
             <button type="button" onClick={host.toSetup} className={DANGER}>Yes, end this game</button>
           ) : (
-            <button type="button" onClick={() => setEnding('setup')} className={SECONDARY}>End game and go back to setup</button>
+            <button type="button" onClick={() => { shieldTaps(); setEnding('setup') }} className={SECONDARY}>End game and go back to setup</button>
           )}
           <p className="m-0 text-sm text-[#9aa6d6]">Your phone runs the game. Keep this page open or everyone waits until you're back.</p>
         </>
@@ -509,7 +510,7 @@ function Turn({ game, me, act }: { game: GameState; me: Player; act: Act }) {
                     <button type="button" onClick={() => setConfirm(false)} className={SECONDARY}>Cancel</button>
                   </div>
                 ) : (
-                  <button type="button" disabled={!sel} onClick={() => setConfirm(true)} className={DANGER}>{sel ? `Eject ${nameOf(game, sel)}` : 'Pick someone to eject'}</button>
+                  <button type="button" disabled={!sel} onClick={() => { shieldTaps(); setConfirm(true) }} className={DANGER}>{sel ? `Eject ${nameOf(game, sel)}` : 'Pick someone to eject'}</button>
                 )}
               </Dock>
             </>

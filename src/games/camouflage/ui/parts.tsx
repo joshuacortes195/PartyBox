@@ -150,7 +150,7 @@ const Covered = () => (
 
 // the big sticker card with the hold to peek button under it
 // onLook fires the first time the card is held open, so got it can't be tapped blind
-export function PeekCard({ game, me, onLook }: { game: GameState; me: string; onLook?: () => void }) {
+export function PeekCard({ game, me, onLook, wrapHold }: { game: GameState; me: string; onLook?: () => void; wrapHold?: (hold: ReactNode) => ReactNode }) {
   const [holding, setHolding] = useState(false)
   // holding the button open counts as having looked
   const hold = (on: boolean) => { setHolding(on); if (on) onLook?.() }
@@ -170,7 +170,8 @@ export function PeekCard({ game, me, onLook }: { game: GameState; me: string; on
           <span className="text-sm font-extrabold">Covered again when you let go</span>
         </div>
       </div>
-      <HoldButton holding={holding} setHolding={hold} label="Hold to peek" className="cm-btn cm-light min-h-[84px] text-2xl" />
+      {/* the hold button can go in the docked bar so it's never hidden on a short phone */}
+      {(wrapHold ?? ((h) => h))(<HoldButton holding={holding} setHolding={hold} label="Hold to peek" className="cm-btn cm-light min-h-[72px] text-2xl" />)}
     </>
   )
 }

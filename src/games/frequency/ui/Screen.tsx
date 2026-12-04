@@ -13,6 +13,7 @@ import { useNeedle } from './useNeedle'
 import { DANGER, GAME_NAME, PANEL, PRIMARY, SECONDARY, TEAM_COLOR } from './look'
 import RulesContent from './RulesContent'
 import '../theme.css'
+import { shieldTaps } from '../../../platform/tapShield'
 
 type Act = (a: Action) => void
 
@@ -115,12 +116,12 @@ function Table({ game, me, code, act, host }: { game: GameState; me: Player; cod
           {ending === 'again' ? (
             <button type="button" onClick={() => { host.playAgain(); setMenu(false); setEnding(null) }} className={PRIMARY}>Yes, start over</button>
           ) : (
-            <button type="button" onClick={() => setEnding('again')} className={SECONDARY}>Play again</button>
+            <button type="button" onClick={() => { shieldTaps(); setEnding('again') }} className={SECONDARY}>Play again</button>
           )}
           {ending === 'setup' ? (
             <button type="button" onClick={host.toSetup} className={DANGER}>Yes, end this game</button>
           ) : (
-            <button type="button" onClick={() => setEnding('setup')} className={SECONDARY}>End game and go back to setup</button>
+            <button type="button" onClick={() => { shieldTaps(); setEnding('setup') }} className={SECONDARY}>End game and go back to setup</button>
           )}
           <p className="m-0 text-sm text-[#d8c4a6]">Your phone runs the game. Keep this page open or everyone waits until you're back.</p>
         </>

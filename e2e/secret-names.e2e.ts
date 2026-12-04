@@ -139,7 +139,7 @@ test('two squads play a turn each, a clue gets flagged and the trap ends it', as
   // then a bystander, which ends the turn
   await cam.getByRole('button', { name: words[20], exact: true }).click()
   await move(cam, `Guess ${W(20)}`)
-  await expect(dee.getByText(`Cam picked ${W(20)}: a Bystander. Turn over.`)).toBeVisible()
+  await expect(dee.getByText(`Cam picked ${W(20)}: a Bystander. Turn ends.`)).toBeVisible()
   await expect(dee.getByText(/Waiting for Ben, the Teal squad Clue giver/)).toBeVisible()
 
   // teal's turn: ben gives a clue with no limit, dee finds a teal word
@@ -155,6 +155,8 @@ test('two squads play a turn each, a clue gets flagged and the trap ends it', as
   await ana.getByRole('button', { name: 'Flag the clue' }).click()
   // one way out of the flag sheet, not two
   await expect(ana.getByRole('dialog').getByRole('button', { name: 'Cancel' })).toHaveCount(0)
+  // the flag sheet ignores taps for a moment after it opens
+  await ana.waitForTimeout(450)
   await move(ana, 'Yes, flag the clue')
   await expect(dee.getByText('Ana flagged the Teal squad clue. Their turn is over.')).toBeVisible()
   // orange is the one acting during the free reveal, so it gets the up now marker

@@ -12,6 +12,7 @@ import RuleArt from './RuleArt'
 import RulesContent from './RulesContent'
 import { useSoundOn, useSoundOnChange } from '../../../lib/sound'
 import { useWakeLock } from '../../../lib/screen'
+import { shieldTaps } from '../../../platform/tapShield'
 
 interface Props { me: string; code: string; snap: View<GameState> | null; act: (a: Action) => void; host?: HostTools }
 
@@ -202,12 +203,12 @@ function Hud({ game, me, code, act, host }: { game: GameState; me: Player; code:
           {others.map((p) => (removing === p.id ? (
             <button key={p.id} type="button" onClick={() => { host.remove(p.id); setRemoving(null) }} className="min-h-12 rounded-xl bg-berry px-4 text-left font-extrabold text-paper">Yes, remove {p.name}</button>
           ) : (
-            <button key={p.id} type="button" onClick={() => setRemoving(p.id)} className="min-h-12 rounded-xl border-2 border-tan px-4 text-left font-extrabold">{p.name}</button>
+            <button key={p.id} type="button" onClick={() => { shieldTaps(); setRemoving(p.id) }} className="min-h-12 rounded-xl border-2 border-tan px-4 text-left font-extrabold">{p.name}</button>
           )))}
           {ending ? (
             <button type="button" onClick={host.toSetup} className="min-h-[52px] rounded-xl bg-berry px-4 text-lg font-extrabold text-paper">Yes, end this game</button>
           ) : (
-            <button type="button" onClick={() => setEnding(true)} className="min-h-[52px] rounded-xl border-2 border-berry px-4 text-lg font-extrabold text-berry">End game</button>
+            <button type="button" onClick={() => { shieldTaps(); setEnding(true) }} className="min-h-[52px] rounded-xl border-2 border-berry px-4 text-lg font-extrabold text-berry">End game</button>
           )}
           <p className="m-0 text-sm font-semibold text-ink-soft">Your phone runs the game. Keep this page open or everyone waits until you're back.</p>
         </>

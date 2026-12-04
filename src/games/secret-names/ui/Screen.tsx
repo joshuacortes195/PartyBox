@@ -12,6 +12,7 @@ import { GAME_NAME, KIND_NAME, SQUAD_NAME } from '../words'
 import { CARD_BG, CARD_FG, DANGER, KIND_FILL, PANEL, PRIMARY, SECONDARY, SQUAD_COLOR, wordStyle } from './look'
 import RulesContent from './RulesContent'
 import '../theme.css'
+import { shieldTaps } from '../../../platform/tapShield'
 
 type Act = (a: Action) => void
 
@@ -105,12 +106,12 @@ function Table({ game, me, code, act, host }: { game: GameState; me: Player; cod
           {confirm === 'again' ? (
             <button type="button" onClick={() => { act({ type: 'again' }); setMenu(false); setConfirm(null) }} className={PRIMARY}>Yes, deal a new board</button>
           ) : (
-            <button type="button" onClick={() => setConfirm('again')} className={SECONDARY}>Play again on a new board</button>
+            <button type="button" onClick={() => { shieldTaps(); setConfirm('again') }} className={SECONDARY}>Play again on a new board</button>
           )}
           {confirm === 'setup' ? (
             <button type="button" onClick={host.toSetup} className={DANGER}>Yes, end this game</button>
           ) : (
-            <button type="button" onClick={() => setConfirm('setup')} className={SECONDARY}>End game and go back to setup</button>
+            <button type="button" onClick={() => { shieldTaps(); setConfirm('setup') }} className={SECONDARY}>End game and go back to setup</button>
           )}
           <p className="m-0 text-sm text-[#c9c4ad]">Your phone runs the game. Keep this page open or everyone waits until you're back.</p>
         </>
@@ -379,7 +380,7 @@ function GiverView({ game, me, act }: { game: GameState; me: Player; act: Act })
       {game.phase === 'guess' && !myTurn && (
         <section className={PANEL}>
           <span className="text-[15px] text-[#c9c4ad]">{SQUAD_NAME[theirs]} is guessing. If their clue broke the rules, flag it.</span>
-          <button type="button" onClick={() => setFlagging(true)} className={SECONDARY}>Flag the clue</button>
+          <button type="button" onClick={() => { shieldTaps(); setFlagging(true) }} className={SECONDARY}>Flag the clue</button>
         </section>
       )}
       {game.phase === 'freeReveal' && !freeMine && <Waiting>{nameOf(game, game.flagger)} is picking a word to turn over</Waiting>}
@@ -461,8 +462,8 @@ function toastText(game: GameState, e: SnEvent, me: string): { text: string; col
   switch (e.k) {
     case 'clue': return { text: `New clue for the ${SQUAD_NAME[e.squad]}: ${e.word} ${e.number}`, color: SQUAD_COLOR[e.squad] }
     case 'guess': {
-      const what = e.kind === e.squad ? (e.by === me ? 'your own word' : 'their own word') : e.kind === 'bystander' ? 'a Bystander' : e.kind === 'trap' ? 'the Trap' : `a ${SQUAD_NAME[e.kind as Squad]} word`
-      const tail = e.kind === 'trap' ? '' : e.endsTurn ? ' Turn over.' : ''
+      const what = e.kind === e.squad ? (e.by === me ? 'your own word' : 'their own word') : e.kind === 'bystander' ? 'a Bystander' : e.kind === 'trap' ? 'the Trap' : `${/^[AEIOU]/.test(SQUAD_NAME[e.kind as Squad]) ? 'an' : 'a'} ${SQUAD_NAME[e.kind as Squad]} word`
+      const tail = e.kind === 'trap' ? '' : e.endsTurn ? ' Turn ends.' : ''
       return { text: `${who(e.by)} picked ${word(e.index)}: ${what}.${tail}`, color: e.kind === 'trap' ? '#f1eedf' : KIND_FILL[e.kind].bg }
     }
     case 'end': return { text: `${SQUAD_NAME[e.squad]} ended its turn.`, color: '#f1eedf' }

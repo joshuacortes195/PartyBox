@@ -64,3 +64,6 @@
   .cm-in { animation: none }
   .cm-btn { transition: none }
 }
+
+/* long one word names wrap inside the big headings instead of running off the screen */
+.cm-root .cm-display, .cm-root h1, .cm-root h2 { overflow-wrap: anywhere }

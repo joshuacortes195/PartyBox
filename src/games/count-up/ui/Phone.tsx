@@ -11,6 +11,7 @@ import { playerById } from '../engine'
 import type { Action, GameState, Held, Player } from '../engine'
 import RulesContent from './RulesContent'
 import { Panel, Space } from './Space'
+import { shieldTaps } from '../../../platform/tapShield'
 
 export default function Phone({ me, code, snap, act, host }: ScreenProps<GameState, Action>) {
   const game = snap?.game ?? null
@@ -205,12 +206,12 @@ function Table({ game, me, code, act, host }: { game: GameState; me: Player; cod
             {host && (confirm === 'again' ? (
               <button type="button" onClick={() => { host.playAgain(); setMenu(false); setConfirm(null) }} className="min-h-[52px] rounded-xl bg-[#9db8ff] px-4 text-lg font-extrabold text-[#050816]">Yes, start over at level 1</button>
             ) : (
-              <button type="button" onClick={() => setConfirm('again')} className="min-h-[52px] rounded-xl border border-[#9db8ff] px-4 text-left text-lg font-bold">Play again</button>
+              <button type="button" onClick={() => { shieldTaps(); setConfirm('again') }} className="min-h-[52px] rounded-xl border border-[#9db8ff] px-4 text-left text-lg font-bold">Play again</button>
             ))}
             {host && (confirm === 'end' ? (
               <button type="button" onClick={host.toSetup} className="min-h-[52px] rounded-xl bg-[#ff7a90] px-4 text-lg font-extrabold text-[#050816]">Yes, end this game</button>
             ) : (
-              <button type="button" onClick={() => setConfirm('end')} className="min-h-[52px] rounded-xl border border-[#ff7a90] px-4 text-left text-lg font-bold text-[#ff7a90]">End game, back to setup</button>
+              <button type="button" onClick={() => { shieldTaps(); setConfirm('end') }} className="min-h-[52px] rounded-xl border border-[#ff7a90] px-4 text-left text-lg font-bold text-[#ff7a90]">End game, back to setup</button>
             ))}
             {host && <p className="m-0 text-sm text-[#b9c4e8]">Your phone runs the game. Keep this page open or everyone waits until you're back.</p>}
             <Link to="/" className="min-h-12 rounded-xl border border-[#3b4a7a] p-3 text-center font-bold no-underline">Leave the game</Link>

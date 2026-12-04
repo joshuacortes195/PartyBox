@@ -5,6 +5,7 @@ import { Link } from 'react-router'
 import { prettyCode } from '../../../lib/storage'
 import { useWakeLock } from '../../../lib/screen'
 import RulesDrawer from '../../../platform/RulesDrawer'
+import { shieldTaps } from '../../../platform/tapShield'
 import type { HostTools, ScreenProps } from '../../../platform/types'
 import { MAX_PLAYERS, MIN_PLAYERS, clueOrder, cluePlayer, gridHidden, nameOf, playerById, topicOf } from '../engine'
 import type { Action, GameState } from '../engine'
@@ -129,6 +130,8 @@ function Table({ game, me, code, act, host }: { game: GameState; me: string; cod
 
 // asks once more before a host tool, the question sits where the tapped button was so a double tap can't say yes
 function Confirm({ ask, yes, onYes, onNo }: { ask: string; yes: string; onYes: () => void; onNo: () => void }) {
+  // ignore taps for a moment as it opens, so the second tap of a double tap lands on nothing
+  useEffect(() => shieldTaps(), [])
   return (
     <div className="cm-chip flex flex-col gap-2 bg-white p-3">
       <p className="m-0 min-h-[52px] text-base font-extrabold">{ask}</p>
@@ -147,12 +150,14 @@ function Peek({ game, me, act }: { game: GameState; me: string; act: Act }) {
   return (
     <>
       <h1 className="cm-display m-0 text-[32px] font-normal leading-none">Round {game.round}. Hold your phone close.</h1>
-      <PeekCard game={game} me={me} onLook={() => setLooked(true)} />
-      {/* got it sits on top of the bar with the count under it, so it's not where said it shows up next */}
-      <Dock>
-        <button type="button" disabled={ready || !looked} onClick={() => act({ type: 'ready' })} className={GO}>{label}</button>
-        <span role="status" className="text-center text-[15px] font-extrabold">{game.ready.length} of {game.players.length} have looked</span>
-      </Dock>
+      {/* hold to peek and got it both live in the docked bar, so neither hides below the fold */}
+      <PeekCard game={game} me={me} onLook={() => setLooked(true)} wrapHold={(hold) => (
+        <Dock>
+          {hold}
+          <button type="button" disabled={ready || !looked} onClick={() => act({ type: 'ready' })} className={GO}>{label}</button>
+          <span role="status" className="text-center text-[15px] font-extrabold">{game.ready.length} of {game.players.length} have looked</span>
+        </Dock>
+      )} />
     </>
   )
 }
