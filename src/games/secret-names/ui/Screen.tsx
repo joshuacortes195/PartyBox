@@ -9,7 +9,7 @@ import type { HostTools, ScreenProps } from '../../../platform/types'
 import { BOARD_SIZE, clueProblem, isGiver, maxGuesses, nameOf, other, playerById, wordsFor, wordsLeft } from '../engine'
 import type { Action, GameState, Kind, Player, SnEvent, Squad } from '../engine'
 import { GAME_NAME, KIND_NAME, SQUAD_NAME } from '../words'
-import { CARD_BG, CARD_FG, DANGER, KIND_FILL, PANEL, PRIMARY, SECONDARY, SQUAD_COLOR, wordSize } from './look'
+import { CARD_BG, CARD_FG, DANGER, KIND_FILL, PANEL, PRIMARY, SECONDARY, SQUAD_COLOR, wordStyle } from './look'
 import RulesContent from './RulesContent'
 import '../theme.css'
 
@@ -18,10 +18,10 @@ type Act = (a: Action) => void
 // smaller buttons for the header so the title fits on one line
 const HEADER_BTN = 'min-h-11 whitespace-nowrap rounded-md border-2 border-[#f1eedf] bg-transparent px-3.5 text-[15px] font-bold text-[#f1eedf]'
 
-// the olive frame every screen sits in
+// the olive frame every screen sits in, a slimmer side gutter on small phones so the board words have room
 const Frame = ({ children }: { children: React.ReactNode }) => (
   <div className="sn-root min-h-[100dvh]">
-    <main className="mx-auto flex w-full max-w-md flex-col gap-3 px-3.5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-[18px]">{children}</main>
+    <main className="mx-auto flex w-full max-w-md flex-col gap-3 px-2 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-[18px] min-[380px]:px-3.5">{children}</main>
   </div>
 )
 
@@ -86,6 +86,10 @@ function Table({ game, me, code, act, host }: { game: GameState; me: Player; cod
   const [confirm, setConfirm] = useState<null | 'again' | 'setup'>(null)
   const giver = isGiver(game, me.id)
 
+  // a new step (new turn, guessing starts, game over, new board) opens at the top so nobody lands half scrolled
+  const step = `${game.phase}-${game.turn}-${game.words[0]}`
+  useEffect(() => { window.scrollTo(0, 0) }, [step])
+
   // the menu: room code, squads, and host tools on the host's phone
   const menuSheet = menu && (
     <Sheet title={host ? 'Host tools' : 'Menu'} onClose={() => { setMenu(false); setConfirm(null) }}>
@@ -128,6 +132,9 @@ function Table({ game, me, code, act, host }: { game: GameState; me: Player; cod
 
       <Scoreboard game={game} />
 
+      {/* the last move, in the page flow so it never covers anything */}
+      {game.phase !== 'over' && <News game={game} me={me.id} />}
+
       {game.phase === 'over' ? (
         <GameOver game={game} me={me} act={act} host={host} />
       ) : (
@@ -138,7 +145,6 @@ function Table({ game, me, code, act, host }: { game: GameState; me: Player; cod
         </>
       )}
 
-      <Toasts game={game} me={me.id} />
       {menuSheet}
       <RulesDrawer open={rules} onClose={() => setRules(false)} title={`How to play ${GAME_NAME}`} className="sn-drawer">
         <RulesContent />
@@ -163,12 +169,15 @@ function Squads({ game, me }: { game: GameState; me: string }) {
   )
 }
 
-// words left per squad, the squad whose turn it is gets a marker
+// the squad acting right now, during a free reveal that's the flagger's squad, not the flagged one
+const acting = (game: GameState): Squad => (game.phase === 'freeReveal' ? other(game.turn) : game.turn)
+
+// words left per squad, the squad acting right now gets a marker
 function Scoreboard({ game }: { game: GameState }) {
   return (
     <section aria-label="Words left" className="flex gap-2">
       {(['orange', 'teal'] as Squad[]).map((q) => {
-        const up = game.phase !== 'over' && game.turn === q
+        const up = game.phase !== 'over' && acting(game) === q
         return (
           <div key={q} className="flex-1 rounded-lg px-3 py-2" style={{ background: KIND_FILL[q].bg, color: KIND_FILL[q].fg, boxShadow: up ? '0 0 0 3px #2f3524, 0 0 0 6px #f1eedf' : undefined }}>
             <div className="flex justify-between gap-1 text-[13px] font-bold"><span>{SQUAD_NAME[q]}</span>{up && <span>Up now</span>}</div>
@@ -191,7 +200,7 @@ const RadioIcon = ({ color }: { color: string }) => (
 
 // the current clue and how many guesses are left, or who we're waiting on
 function ClueBar({ game }: { game: GameState }) {
-  const color = SQUAD_COLOR[game.turn]
+  const color = SQUAD_COLOR[acting(game)]
   const giverName = nameOf(game, game.givers[game.turn])
   const max = maxGuesses(game.clue)
   return (
@@ -220,17 +229,17 @@ function ClueBar({ game }: { game: GameState }) {
 // one face down or face up card on the public board
 function Card({ word, kind, selected, onPick }: { word: string; kind: Kind | null; selected?: boolean; onPick?: () => void }) {
   const fill = kind ? KIND_FILL[kind] : { bg: CARD_BG, fg: CARD_FG }
-  const style: React.CSSProperties = { background: fill.bg, color: fill.fg, fontSize: wordSize(word), outline: selected ? '4px solid #ffd23f' : undefined, outlineOffset: selected ? 1 : undefined }
+  const style: React.CSSProperties = { background: fill.bg, color: fill.fg, ...wordStyle(word), outline: selected ? '4px solid #ffd23f' : undefined, outlineOffset: selected ? 1 : undefined }
   const cls = `sn-head flex min-h-[64px] items-center justify-center rounded-md px-0.5 text-center font-bold uppercase leading-tight [overflow-wrap:anywhere] ${kind ? 'sn-flip' : ''}`
   const label = kind ? `${word}, ${KIND_NAME[kind]}` : word
-  if (!onPick) return <div className={cls} style={style} aria-label={label} role="img">{kind === 'trap' ? <span>{word}<br />TRAP</span> : word}</div>
-  return <button type="button" aria-pressed={!!selected} aria-label={label} onClick={onPick} className={cls} style={style}>{word}</button>
+  if (!onPick) return <div data-word className={cls} style={style} aria-label={label} role="img">{kind === 'trap' ? <span>{word}<br />TRAP</span> : word}</div>
+  return <button data-word type="button" aria-pressed={!!selected} aria-label={label} onClick={onPick} className={cls} style={style}>{word}</button>
 }
 
 // the guessers' board, tapping only works for the squad whose turn it is
 function Board({ game, selected, onSelect }: { game: GameState; selected?: number | null; onSelect?: (i: number) => void }) {
   return (
-    <div className="grid grid-cols-5 gap-[5px]">
+    <div data-board className="grid grid-cols-5 gap-[5px]">
       {game.words.map((w, i) => (
         <Card key={`${i}-${game.revealed[i] ?? 'down'}`} word={w} kind={game.revealed[i]} selected={selected === i} onPick={onSelect && game.revealed[i] === null ? () => onSelect(i) : undefined} />
       ))}
@@ -248,21 +257,16 @@ function GuesserView({ game, me, act }: { game: GameState; me: Player; act: Act 
     <>
       <Board game={game} selected={mine ? sel : null} onSelect={mine ? setSel : undefined} />
       {mine ? (
-        <>
-          {sel === null ? (
-            <span className="text-sm text-[#c9c4ad]">Tap a word to guess it, then confirm. {max === null ? 'No limit on guesses for this clue.' : `Up to ${max} guesses for this clue.`}</span>
-          ) : (
-            // confirm step so a slip of the thumb doesn't turn a card over
-            <div className="sn-in flex flex-col gap-2 rounded-[10px] bg-[#1d2116] p-3">
-              <span className="text-[17px] font-bold">Guess {game.words[sel].toUpperCase()}?</span>
-              <div className="flex gap-2">
-                <button type="button" onClick={() => { act({ type: 'guess', index: sel }); setSel(null) }} className={`${PRIMARY} flex-[2]`}>Guess {game.words[sel].toUpperCase()}</button>
-                <button type="button" onClick={() => setSel(null)} className={`${SECONDARY} flex-1`}>Cancel</button>
-              </div>
-            </div>
-          )}
-          <button type="button" disabled={game.guessesMade < 1} onClick={() => act({ type: 'endTurn' })} className={PRIMARY}>{game.guessesMade < 1 ? 'End our turn (make 1 guess first)' : 'End our turn'}</button>
-        </>
+        // a fixed action bar: the confirm row always sits above end our turn, so nothing slides under a finger
+        <div className="flex flex-col gap-2 rounded-[10px] bg-[#1d2116] p-3">
+          <span className="truncate text-[17px] font-bold">{sel === null ? 'Tap a word on the board' : `Guess ${game.words[sel].toUpperCase()}?`}</span>
+          <div className="flex gap-2">
+            <button type="button" disabled={sel === null} onClick={() => { if (sel !== null) { act({ type: 'guess', index: sel }); setSel(null) } }} className={`${PRIMARY} min-w-0 flex-[2] truncate`}>{sel === null ? 'Pick a word first' : `Guess ${game.words[sel].toUpperCase()}`}</button>
+            <button type="button" disabled={sel === null} onClick={() => setSel(null)} className={`${SECONDARY} flex-1`}>Cancel</button>
+          </div>
+          <button type="button" disabled={game.guessesMade < 1} onClick={() => act({ type: 'endTurn' })} className={SECONDARY}>{game.guessesMade < 1 ? 'End our turn (make 1 guess first)' : 'End our turn'}</button>
+          <span className="text-sm text-[#c9c4ad]">{max === null ? 'No limit on guesses for this clue.' : `Up to ${max} guesses for this clue.`}</span>
+        </div>
       ) : game.phase === 'guess' ? (
         <Waiting>{SQUAD_NAME[game.turn]} is guessing</Waiting>
       ) : game.phase === 'clue' && game.turn === me.squad ? (
@@ -272,21 +276,22 @@ function GuesserView({ game, me, act }: { game: GameState; me: Player; act: Act 
   )
 }
 
-// a clue giver's key: framed cells, a thick frame in the owner's color, filled in once found
+// a clue giver's key: framed cells, a frame in the owner's color, filled in once found
+// tight gaps and a 2px frame so the longest words fit on one line on a 360 wide phone
 function KeyGrid({ game, pick, selected, onPick, ringTrap }: { game: GameState; pick?: (i: number) => boolean; selected?: number | null; onPick?: (i: number) => void; ringTrap?: boolean }) {
   return (
-    <div className="grid grid-cols-5 gap-[5px] rounded-lg bg-[#1d2116] p-1.5">
+    <div data-key-grid className="grid grid-cols-5 gap-[3px] rounded-lg bg-[#1d2116] p-[3px]">
       {game.words.map((w, i) => {
         const kind = game.key[i]
         const found = game.revealed[i] !== null
         const edge = KIND_FILL[kind].bg
         const can = !!pick?.(i)
         const style: React.CSSProperties = {
-          border: `3px solid ${edge}`,
+          border: `2px solid ${edge}`,
           background: found || kind === 'trap' ? KIND_FILL[kind].bg : CARD_BG,
           color: found || kind === 'trap' ? KIND_FILL[kind].fg : CARD_FG,
           opacity: found && !ringTrap ? 0.55 : 1,
-          fontSize: wordSize(w),
+          ...wordStyle(w),
           outline: selected === i ? '4px solid #ffd23f' : ringTrap && kind === 'trap' ? '3px solid #f1eedf' : undefined,
           outlineOffset: 1,
         }
@@ -294,11 +299,11 @@ function KeyGrid({ game, pick, selected, onPick, ringTrap }: { game: GameState; 
           <>
             {/* a stripe in the owner's color so it reads at a glance */}
             <span aria-hidden="true" className="h-1.5 rounded-sm" style={{ background: kind === 'trap' ? '#f1eedf' : edge }} />
-            <span className="[overflow-wrap:anywhere]">{w}</span>
+            <span data-word className="[overflow-wrap:anywhere]">{w}</span>
           </>
         )
         const label = `${w}, ${KIND_NAME[kind]}${found ? ', already turned over' : ''}`
-        const cls = 'sn-head flex min-h-[64px] flex-col justify-between gap-0.5 rounded-[3px] px-0.5 py-1 text-center font-bold uppercase leading-tight'
+        const cls = 'sn-head flex min-h-[64px] flex-col justify-between gap-0.5 rounded-[3px] px-0 py-1 text-center font-bold uppercase leading-tight'
         if (can && onPick) return <button key={i} type="button" aria-pressed={selected === i} aria-label={label} onClick={() => onPick(i)} className={cls} style={style}>{body}</button>
         return <div key={i} role="img" aria-label={label} className={cls} style={{ ...style, ...(pick && !can ? { filter: 'saturate(.4)' } : null) }}>{body}</div>
       })}
@@ -382,8 +387,8 @@ function GiverView({ game, me, act }: { game: GameState; me: Player; act: Act })
       {flagging && game.phase === 'guess' && (
         <Sheet title="Flag the clue?" onClose={() => setFlagging(false)}>
           <p className="m-0 text-[17px] leading-snug">Do this if the {SQUAD_NAME[theirs]} clue broke the rules. Their turn ends now, then you pick one of your own words on the key and turn it over for free.</p>
+          {/* the sheet's close button backs out, so there's no second cancel here */}
           <button type="button" onClick={() => { act({ type: 'flag' }); setFlagging(false) }} className={DANGER}>Yes, flag the clue</button>
-          <button type="button" onClick={() => setFlagging(false)} className={SECONDARY}>Cancel</button>
         </Sheet>
       )}
     </>
@@ -456,7 +461,7 @@ function toastText(game: GameState, e: SnEvent, me: string): { text: string; col
   switch (e.k) {
     case 'clue': return { text: `New clue for the ${SQUAD_NAME[e.squad]}: ${e.word} ${e.number}`, color: SQUAD_COLOR[e.squad] }
     case 'guess': {
-      const what = e.kind === e.squad ? 'their own word' : e.kind === 'bystander' ? 'a Bystander' : e.kind === 'trap' ? 'the Trap' : `a ${SQUAD_NAME[e.kind as Squad]} word`
+      const what = e.kind === e.squad ? (e.by === me ? 'your own word' : 'their own word') : e.kind === 'bystander' ? 'a Bystander' : e.kind === 'trap' ? 'the Trap' : `a ${SQUAD_NAME[e.kind as Squad]} word`
       const tail = e.kind === 'trap' ? '' : e.endsTurn ? ' Turn over.' : ''
       return { text: `${who(e.by)} picked ${word(e.index)}: ${what}.${tail}`, color: e.kind === 'trap' ? '#f1eedf' : KIND_FILL[e.kind].bg }
     }
@@ -467,33 +472,13 @@ function toastText(game: GameState, e: SnEvent, me: string): { text: string; col
   }
 }
 
-// turn results pop up at the top for a few seconds
-function Toasts({ game, me }: { game: GameState; me: string }) {
-  // news from before this phone loaded isn't news
-  const [seen, setSeen] = useState(() => game.events.at(-1)?.seq ?? 0)
-  // a new board starts the count over
-  const last = game.events.at(-1)?.seq ?? 0
-  const base = last < seen ? 0 : seen
-  const fresh = game.events.filter((e) => e.seq > base).slice(-1)
-  // clears them after a short while
-  useEffect(() => {
-    if (!fresh.length) return
-    const t = setTimeout(() => setSeen(last), 4500)
-    return () => clearTimeout(t)
-  }, [last, fresh.length])
-  if (!fresh.length) return null
+// the last move in one line under the scoreboard, it keeps its room so nothing below jumps around
+function News({ game, me }: { game: GameState; me: string }) {
+  const e = game.events.at(-1)
+  const t = e && e.k !== 'win' ? toastText(game, e, me) : null
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-0 z-20 flex justify-center px-3.5 pt-[max(0.75rem,env(safe-area-inset-top))]">
-      <div role="status" aria-live="polite" className="pointer-events-auto flex w-full max-w-md flex-col gap-1.5">
-        {fresh.map((e) => {
-          const t = toastText(game, e, me)
-          return (
-            <button key={e.seq} type="button" onClick={() => setSeen(last)} className="sn-toast rounded-lg bg-[#0b0d07] px-3.5 py-3 text-left text-[16px] font-bold shadow-lg" style={{ borderLeft: `6px solid ${t.color}`, color: '#f1eedf' }}>
-              {t.text}
-            </button>
-          )
-        })}
-      </div>
+    <div role="status" aria-live="polite" className="flex min-h-11 items-center rounded-md bg-[#0b0d07] px-3 py-1 text-[14px] font-bold leading-[1.25]" style={{ borderLeft: `6px solid ${t?.color ?? '#6b705a'}` }}>
+      {t ? <span key={e!.seq} className="sn-toast">{t.text}</span> : <span className="text-[#c9c4ad]">No moves yet on this board.</span>}
     </div>
   )
 }

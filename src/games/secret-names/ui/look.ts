@@ -22,5 +22,12 @@ export const SECONDARY = 'min-h-11 rounded-md border-2 border-[#f1eedf] bg-trans
 export const DANGER = "sn-head min-h-14 rounded-lg bg-[#ff7a1a] px-4 text-lg font-bold text-[#1d1a10]"
 export const PANEL = 'sn-in flex flex-col gap-3 rounded-[10px] bg-[#1d2116] p-4'
 
-// smaller words get a bigger font so the longest ones still fit on a 360 wide phone
-export const wordSize = (w: string) => (w.length <= 6 ? 13 : w.length <= 8 ? 12 : w.length <= 10 ? 10.5 : 9.5)
+// the smallest a board word ever gets, so it stays readable
+export const MIN_WORD_PX = 11
+
+// font size per word length so every bank word fits on one line in a card on a 360 wide phone
+export const wordSize = (w: string) => (w.length <= 6 ? 13 : w.length <= 8 ? 12 : w.length <= 9 ? 11.5 : MIN_WORD_PX)
+
+// size plus a little tighter letters for the longest words, used by the board and the key
+export const wordStyle = (w: string): { fontSize: number; letterSpacing?: string } =>
+  w.length >= 10 ? { fontSize: wordSize(w), letterSpacing: '-0.03em' } : { fontSize: wordSize(w) }
