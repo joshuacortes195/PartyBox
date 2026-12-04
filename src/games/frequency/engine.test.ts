@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { CARDS } from './cards'
-import { COOP_DECK, GOAL_DEFAULT, TIERS, createGame, hide, hostSkip, nextTuner, pointsFor, reduce, reveal, teamOf, tierFor } from './engine'
+import { COOP_DECK, GOAL_DEFAULT, TIERS, createGame, hide, hostSkip, nextTuner, suddenDeath, pointsFor, reduce, reveal, teamOf, tierFor } from './engine'
 import type { Action, GameState, Team } from './engine'
 import { frequency } from './module'
 
@@ -293,6 +293,22 @@ describe('ending a teams game', () => {
     t = turn(next(t), 104, 'right', 90)
     expect(t.scores).toEqual([12, 10])
     expect(t.winner).toBe(0)
+  })
+
+  it('knows when the game is in sudden death', () => {
+    // tied below the goal is a normal game
+    expect(suddenDeath({ ...teams(4, 10), scores: [9, 9] })).toBe(false)
+    // tied at or past the goal is sudden death, through every step of the next turn
+    let t = { ...teams(4, 10), scores: [7, 10] as [number, number] }
+    t = turn(t, 97, 'right', 90)
+    expect(suddenDeath(t)).toBe(true)
+    expect(suddenDeath(next(t))).toBe(true)
+    expect(suddenDeath({ ...teams(4, 10), scores: [12, 12] })).toBe(true)
+    // once one team pulls ahead it's over, not sudden death
+    t = turn(next(t), 104, 'right', 90)
+    expect(suddenDeath(t)).toBe(false)
+    // co-op never has it
+    expect(suddenDeath({ ...coop(), scores: [10, 10], goal: 10 })).toBe(false)
   })
 })
 

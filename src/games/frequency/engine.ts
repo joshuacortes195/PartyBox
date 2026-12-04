@@ -158,6 +158,9 @@ export const isGuesser = (s: GameState, id: string) => id !== s.tunerId && s.pla
 // who may call left or right: anyone on the team that isn't playing
 export const isCaller = (s: GameState, id: string) => s.mode === 'teams' && s.players.some((p) => p.id === id && p.team === other(s.active))
 
+// a teams game tied at or past the goal keeps going until one team is ahead
+export const suddenDeath = (s: GameState) => s.mode === 'teams' && s.winner === null && s.scores[0] === s.scores[1] && s.scores[0] >= s.goal
+
 // the tuner the given team would use next
 export function nextTuner(s: GameState, t: Team): string {
   const members = teamOf(s, t)
