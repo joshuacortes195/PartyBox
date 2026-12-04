@@ -429,7 +429,7 @@ describe('removing a player who left', () => {
   const view = (s: GameState, id: string) => { const { pub, secrets } = hide(s); return reveal(pub, secrets[id], id) }
 
   it('marks them left, keeps their score and tells every phone', () => {
-    let s = { ...game(5, { hider: 'p1' }), scores: { p0: 1, p1: 0, p2: 3, p3: 0, p4: 0 } }
+    let s: GameState = { ...game(5, { hider: 'p1' }), scores: { p0: 1, p1: 0, p2: 3, p3: 0, p4: 0 } }
     s = hostRemove(s, 'p2')
     expect(s.players.find((p) => p.id === 'p2')!.left).toBe(true)
     expect(s.scores.p2).toBe(3)
@@ -455,7 +455,7 @@ describe('removing a player who left', () => {
   })
 
   it('on the card screen the round stops waiting on their got it', () => {
-    let s = { ...fresh(4, 1), hiderId: 'p0' }
+    let s: GameState = { ...fresh(4, 1), hiderId: 'p0' }
     for (const id of ['p0', 'p1', 'p2']) s = act(s, id, { type: 'ready' })
     expect(s.phase).toBe('peek')
     s = hostRemove(s, 'p3')
@@ -463,7 +463,7 @@ describe('removing a player who left', () => {
   })
 
   it('their got it no longer counts when they leave after tapping it', () => {
-    let s = { ...fresh(5, 1), hiderId: 'p0' }
+    let s: GameState = { ...fresh(5, 1), hiderId: 'p0' }
     s = act(s, 'p4', { type: 'ready' })
     s = hostRemove(s, 'p4')
     expect(s.ready).toEqual([])
@@ -645,7 +645,7 @@ describe('removing a player who left', () => {
   })
 
   it('players who left score nothing and cannot win', () => {
-    let s = { ...game(5, { hider: 'p1', word: 2 }), scores: { p0: 3, p1: 0, p2: 3, p3: 1, p4: 4 } }
+    let s: GameState = { ...game(5, { hider: 'p1', word: 2 }), scores: { p0: 3, p1: 0, p2: 3, p3: 1, p4: 4 } }
     s = hostRemove(s, 'p4')
     s = accuse(s, 'p1')
     s = act(s, 'p1', { type: 'guess', index: 9 })
@@ -655,7 +655,7 @@ describe('removing a player who left', () => {
   })
 
   it('fewer than 3 left ends the game, top score among the rest wins', () => {
-    let s = { ...game(4, { hider: 'p1' }), scores: { p0: 2, p1: 1, p2: 4, p3: 0 } }
+    let s: GameState = { ...game(4, { hider: 'p1' }), scores: { p0: 2, p1: 1, p2: 4, p3: 0 } }
     s = hostRemove(s, 'p3')
     expect(s.phase).toBe('clues')
     s = hostRemove(s, 'p2')
@@ -667,7 +667,7 @@ describe('removing a player who left', () => {
   })
 
   it('too few shares the win on a tie, even in free play and when the hider leaves', () => {
-    let s = { ...game(3, { hider: 'p1', goal: 'free' }), scores: { p0: 2, p1: 0, p2: 2 } }
+    let s: GameState = { ...game(3, { hider: 'p1', goal: 'free' }), scores: { p0: 2, p1: 0, p2: 2 } }
     s = hostRemove(s, 'p1')
     expect(s.phase).toBe('over')
     expect(s.endReason).toBe('too-few')
@@ -692,7 +692,7 @@ describe('removing a player who left', () => {
   })
 
   it('host skip only waits on players still in', () => {
-    let s = { ...fresh(4, 1), hiderId: 'p0' }
+    let s: GameState = { ...fresh(4, 1), hiderId: 'p0' }
     s = hostRemove(s, 'p3')
     s = hostSkip(s)
     expect(s.ready).toEqual(['p0', 'p1', 'p2'])
