@@ -1,7 +1,7 @@
 // unit tests for every camouflage rule
 
 import { describe, expect, it } from 'vitest'
-import { GRID_SIZE, clueOrder, cluePlayer, createGame, gridHidden, hide, hostSkip, reduce, reveal } from './engine'
+import { GRID_SIZE, clueOrder, cluePlayer, createGame, gridHidden, hide, hostRemove, hostSkip, inPlay, nextDealer, reduce, reveal, tieBreaker } from './engine'
 import type { Action, GameState, Goal } from './engine'
 import { TOPICS } from './topics'
 
@@ -421,5 +421,281 @@ describe('winning', () => {
     expect(s.round).toBe(31)
     expect(s.winners).toEqual([])
     expect(Math.max(...Object.values(s.scores))).toBeGreaterThan(5)
+  })
+})
+
+describe('removing a player who left', () => {
+  // what one phone would see
+  const view = (s: GameState, id: string) => { const { pub, secrets } = hide(s); return reveal(pub, secrets[id], id) }
+
+  it('marks them left, keeps their score and tells every phone', () => {
+    let s: GameState = { ...game(5, { hider: 'p1' }), scores: { p0: 1, p1: 0, p2: 3, p3: 0, p4: 0 } }
+    s = hostRemove(s, 'p2')
+    expect(s.players.find((p) => p.id === 'p2')!.left).toBe(true)
+    expect(s.scores.p2).toBe(3)
+    expect(s.notice).toEqual({ id: 'p2', n: 1 })
+    expect(hide(s).pub.notice).toEqual({ id: 'p2', n: 1 })
+    // a second removal counts up so phones show it again
+    s = hostRemove(s, 'p3')
+    expect(s.notice).toEqual({ id: 'p3', n: 2 })
+  })
+
+  it('refuses players who already left, strangers and a finished game', () => {
+    const s = hostRemove(game(5, { hider: 'p1' }), 'p2')
+    expect(hostRemove(s, 'p2')).toBe(s)
+    expect(hostRemove(s, 'zz')).toBe(s)
+    const over = { ...s, phase: 'over' as const }
+    expect(hostRemove(over, 'p3')).toBe(over)
+  })
+
+  it('a player who left can no longer move, and nobody can vote for them', () => {
+    const s = hostRemove(clues(game(5, { hider: 'p1' })), 'p2')
+    expect(act(s, 'p2', { type: 'vote', target: 'p0' })).toBe(s)
+    expect(act(s, 'p0', { type: 'vote', target: 'p2' })).toBe(s)
+  })
+
+  it('on the card screen the round stops waiting on their got it', () => {
+    let s: GameState = { ...fresh(4, 1), hiderId: 'p0' }
+    for (const id of ['p0', 'p1', 'p2']) s = act(s, id, { type: 'ready' })
+    expect(s.phase).toBe('peek')
+    s = hostRemove(s, 'p3')
+    expect(s.phase).toBe('clues')
+  })
+
+  it('their got it no longer counts when they leave after tapping it', () => {
+    let s: GameState = { ...fresh(5, 1), hiderId: 'p0' }
+    s = act(s, 'p4', { type: 'ready' })
+    s = hostRemove(s, 'p4')
+    expect(s.ready).toEqual([])
+    for (const id of ['p0', 'p1', 'p2']) s = act(s, id, { type: 'ready' })
+    expect(s.phase).toBe('peek')
+    s = act(s, 'p3', { type: 'ready' })
+    expect(s.phase).toBe('clues')
+  })
+
+  it('on their clue turn, the turn moves to the next player', () => {
+    let s = game(5, { dealer: 'p0', hider: 'p1' })
+    s = act(s, 'p0', { type: 'said' })
+    s = act(s, 'p1', { type: 'said' })
+    expect(cluePlayer(s)).toBe('p2')
+    s = hostRemove(s, 'p2')
+    expect(clueOrder(s)).toEqual(['p0', 'p1', 'p3', 'p4'])
+    expect(cluePlayer(s)).toBe('p3')
+  })
+
+  it('players before or after the turn drop out without moving it', () => {
+    let s = game(5, { dealer: 'p0', hider: 'p1' })
+    s = act(s, 'p0', { type: 'said' })
+    s = act(s, 'p1', { type: 'said' })
+    s = hostRemove(s, 'p0')
+    expect(cluePlayer(s)).toBe('p2')
+    s = hostRemove(s, 'p4')
+    expect(cluePlayer(s)).toBe('p2')
+    s = act(s, 'p2', { type: 'said' })
+    s = act(s, 'p3', { type: 'said' })
+    expect(s.phase).toBe('vote')
+  })
+
+  it('the last clue giver leaving moves on to the vote', () => {
+    let s = game(5, { dealer: 'p0', hider: 'p1' })
+    for (const id of ['p0', 'p1', 'p2', 'p3']) s = act(s, id, { type: 'said' })
+    s = hostRemove(s, 'p4')
+    expect(s.phase).toBe('vote')
+  })
+
+  it('in the vote their vote is dropped and votes for them go back to the voters', () => {
+    let s = clues(game(5, { hider: 'p1' }))
+    s = act(s, 'p0', { type: 'vote', target: 'p2' })
+    s = act(s, 'p2', { type: 'vote', target: 'p1' })
+    s = act(s, 'p3', { type: 'vote', target: 'p1' })
+    s = hostRemove(s, 'p2')
+    expect(s.votes).toEqual({ p3: 'p1' })
+    expect(s.voted).toEqual(['p3'])
+    expect(s.phase).toBe('vote')
+    // p0 votes again
+    s = act(s, 'p0', { type: 'vote', target: 'p1' })
+    s = act(s, 'p1', { type: 'vote', target: 'p0' })
+    expect(s.phase).toBe('vote')
+    s = act(s, 'p4', { type: 'vote', target: 'p1' })
+    expect(s.phase).toBe('guess')
+    expect(s.accusedId).toBe('p1')
+  })
+
+  it('the vote resolves when everyone left has voted', () => {
+    let s = clues(game(5, { hider: 'p1' }))
+    for (const id of ['p0', 'p2', 'p3']) s = act(s, id, { type: 'vote', target: 'p1' })
+    s = act(s, 'p1', { type: 'vote', target: 'p0' })
+    s = hostRemove(s, 'p4')
+    expect(s.phase).toBe('guess')
+    expect(s.shownVotes).toEqual({ p0: 'p1', p2: 'p1', p3: 'p1', p1: 'p0' })
+  })
+
+  it('the dealer leaving a tie they were part of leaves the other tied player accused', () => {
+    let s = clues(game(5, { dealer: 'p0', hider: 'p1' }))
+    s = voteAll(s, (id) => ({ p0: 'p1', p1: 'p0', p2: 'p1', p3: 'p0', p4: 'p3' } as Record<string, string>)[id])
+    expect(s.phase).toBe('tiebreak')
+    expect(s.tied).toEqual(['p0', 'p1'])
+    s = hostRemove(s, 'p0')
+    expect(s.phase).toBe('guess')
+    expect(s.accusedId).toBe('p1')
+  })
+
+  it('the next seat breaks the tie when the dealer leaves', () => {
+    let s = clues(game(6, { dealer: 'p0', hider: 'p1' }))
+    s = voteAll(s, (id) => ({ p0: 'p1', p1: 'p2', p2: 'p1', p3: 'p2', p4: 'p3', p5: 'p4' } as Record<string, string>)[id])
+    expect(s.tied).toEqual(['p1', 'p2'])
+    s = hostRemove(s, 'p0')
+    expect(s.phase).toBe('tiebreak')
+    expect(tieBreaker(s)).toBe('p1')
+    expect(act(s, 'p0', { type: 'pick', target: 'p1' })).toBe(s)
+    s = act(s, 'p1', { type: 'pick', target: 'p2' })
+    expect(s.outcome).toBe('escaped')
+  })
+
+  it('a tied player leaving takes them out of the tie', () => {
+    let s = clues(game(6, { dealer: 'p0', hider: 'p1' }))
+    s = voteAll(s, (id) => ({ p0: 'p1', p1: 'p2', p2: 'p1', p3: 'p2', p4: 'p3', p5: 'p4' } as Record<string, string>)[id])
+    s = hostRemove(s, 'p2')
+    expect(s.phase).toBe('guess')
+    expect(s.accusedId).toBe('p1')
+  })
+
+  it('the hider leaving calls the round off with no points and reveals the word and the hider', () => {
+    for (const stage of ['peek', 'clues', 'vote', 'guess'] as const) {
+      let s: GameState = { ...fresh(5, 1), dealerId: 'p0', hiderId: 'p1', word: 5, scores: { p0: 1, p1: 1, p2: 1, p3: 1, p4: 1 } }
+      if (stage !== 'peek') for (const p of s.players) s = act(s, p.id, { type: 'ready' })
+      if (stage === 'vote' || stage === 'guess') s = clues(s)
+      if (stage === 'guess') s = voteAll(s, (id) => (id === 'p1' ? 'p0' : 'p1'))
+      expect(s.phase).toBe(stage)
+      s = hostRemove(s, 'p1')
+      expect(s.phase).toBe('result')
+      expect(s.outcome).toBe('off')
+      expect(Object.values(s.gained).every((g) => g === 0)).toBe(true)
+      expect(s.scores).toEqual({ p0: 1, p1: 1, p2: 1, p3: 1, p4: 1 })
+      // everyone sees the word and the hider now
+      const { pub } = hide(s)
+      expect(pub.word).toBe(5)
+      expect(pub.hiderId).toBe('p1')
+    }
+  })
+
+  it('the hider leaving in a tie break calls the round off too', () => {
+    let s = clues(game(5, { dealer: 'p0', hider: 'p4' }))
+    s = voteAll(s, (id) => ({ p0: 'p1', p1: 'p0', p2: 'p1', p3: 'p0', p4: 'p3' } as Record<string, string>)[id])
+    expect(s.phase).toBe('tiebreak')
+    s = hostRemove(s, 'p4')
+    expect(s.outcome).toBe('off')
+  })
+
+  it('after a called off round anyone can start the next, the next seat after the hider deals', () => {
+    let s = game(5, { dealer: 'p0', hider: 'p2' })
+    s = hostRemove(s, 'p2')
+    expect(nextDealer(s)).toBe('p3')
+    s = act(s, 'p0', { type: 'next' })
+    expect(s.phase).toBe('peek')
+    expect(s.dealerId).toBe('p3')
+    expect(s.round).toBe(2)
+  })
+
+  it('the hider leaving on the result screen just leaves, the round stands', () => {
+    let s = accuse(game(5, { hider: 'p3' }), 'p0')
+    expect(s.outcome).toBe('escaped')
+    s = hostRemove(s, 'p3')
+    expect(s.outcome).toBe('escaped')
+    expect(s.scores.p3).toBe(2)
+    s = act(s, 'p0', { type: 'next' })
+    expect(s.dealerId).toBe('p4')
+  })
+
+  it('nothing leaks while the round goes on after someone else leaves', () => {
+    let s = clues(game(5, { hider: 'p1', word: 9 }))
+    s = act(s, 'p0', { type: 'vote', target: 'p1' })
+    s = hostRemove(s, 'p3')
+    const { pub, secrets } = hide(s)
+    expect(pub.word).toBeNull()
+    expect(pub.hiderId).toBeNull()
+    expect(pub.votes).toEqual({})
+    // the hider still never gets the word
+    expect(secrets.p1.word).toBeUndefined()
+    expect(view(s, 'p1').word).toBeNull()
+    expect(view(s, 'p2').word).toBe(9)
+    expect(view(s, 'p2').hiderId).toBeNull()
+  })
+
+  it('nothing is out before the round is called off, then everyone sees it', () => {
+    let s = game(5, { hider: 'p1', word: 9 })
+    s = act(s, 'p0', { type: 'said' })
+    expect(hide(s).pub.word).toBeNull()
+    expect(hide(s).pub.hiderId).toBeNull()
+    expect(view(s, 'p1').word).toBeNull()
+    s = hostRemove(s, 'p1')
+    expect(view(s, 'p2').word).toBe(9)
+    expect(view(s, 'p2').hiderId).toBe('p1')
+  })
+
+  it('players who left get no word and are never dealt the hider in later rounds', () => {
+    let s = accuse(game(5, { hider: 'p1' }), 'p0')
+    s = hostRemove(s, 'p4')
+    s = act(s, 'p0', { type: 'next' })
+    expect(hide(s).secrets.p4.word).toBeUndefined()
+    for (let seed = 1; seed < 40; seed++) {
+      const r = act({ ...s, phase: 'result', outcome: 'escaped', seed }, 'p0', { type: 'next' })
+      expect(r.hiderId).not.toBe('p4')
+    }
+  })
+
+  it('players who left score nothing and cannot win', () => {
+    let s: GameState = { ...game(5, { hider: 'p1', word: 2 }), scores: { p0: 3, p1: 0, p2: 3, p3: 1, p4: 4 } }
+    s = hostRemove(s, 'p4')
+    s = accuse(s, 'p1')
+    s = act(s, 'p1', { type: 'guess', index: 9 })
+    expect(s.gained.p4).toBe(0)
+    expect(s.scores.p4).toBe(4)
+    expect(s.winners).toEqual(['p0', 'p2'])
+  })
+
+  it('fewer than 3 left ends the game, top score among the rest wins', () => {
+    let s: GameState = { ...game(4, { hider: 'p1' }), scores: { p0: 2, p1: 1, p2: 4, p3: 0 } }
+    s = hostRemove(s, 'p3')
+    expect(s.phase).toBe('clues')
+    s = hostRemove(s, 'p2')
+    expect(s.phase).toBe('over')
+    expect(s.endReason).toBe('too-few')
+    // p2 had the most but left
+    expect(s.winners).toEqual(['p0'])
+    expect(inPlay(s).map((p) => p.id)).toEqual(['p0', 'p1'])
+  })
+
+  it('too few shares the win on a tie, even in free play and when the hider leaves', () => {
+    let s: GameState = { ...game(3, { hider: 'p1', goal: 'free' }), scores: { p0: 2, p1: 0, p2: 2 } }
+    s = hostRemove(s, 'p1')
+    expect(s.phase).toBe('over')
+    expect(s.endReason).toBe('too-few')
+    expect(s.winners).toEqual(['p0', 'p2'])
+  })
+
+  it('the grid hiding follows how many are still playing', () => {
+    let s = clues(game(7, { hider: 'p1' }))
+    expect(gridHidden(s)).toBe(true)
+    s = hostRemove(s, 'p6')
+    expect(gridHidden(s)).toBe(false)
+    let t = clues(game(8, { hider: 'p1' }))
+    t = hostRemove(t, 'p7')
+    expect(gridHidden(t)).toBe(true)
+  })
+
+  it('the caught hider gets 2 guesses when 3 are left at the deal', () => {
+    let s = accuse(game(4, { hider: 'p1' }), 'p0')
+    s = hostRemove(s, 'p3')
+    s = act(s, 'p0', { type: 'next' })
+    expect(s.guessesLeft).toBe(2)
+  })
+
+  it('host skip only waits on players still in', () => {
+    let s: GameState = { ...fresh(4, 1), hiderId: 'p0' }
+    s = hostRemove(s, 'p3')
+    s = hostSkip(s)
+    expect(s.ready).toEqual(['p0', 'p1', 'p2'])
+    expect(s.phase).toBe('clues')
   })
 })

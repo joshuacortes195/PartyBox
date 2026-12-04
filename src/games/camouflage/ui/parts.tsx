@@ -1,6 +1,6 @@
 // small pieces every camouflage screen shares: the frame, buttons, the grid, the peek card and the scoreboard
 
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { GOAL_POINTS, nameOf, topicOf } from '../engine'
 import type { GameState } from '../engine'
@@ -207,6 +207,8 @@ export function Scoreboard({ game, me, gained }: { game: GameState; me: string; 
           return (
             <li key={p.id} className="flex min-h-10 items-center gap-2 border-b-2 border-[#c3e2bd] text-[17px] font-extrabold last:border-0">
               <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{p.name}{p.id === me ? ' (you)' : ''}</span>
+              {/* players the host removed keep their score, marked as left */}
+              {p.left && <span className="rounded-full border-2 border-dashed border-[#5fa35a] px-2 py-0.5 text-[13px]">left</span>}
               {gained && plus > 0 && <span className="rounded-full bg-[#9fd39a] px-2.5 py-0.5 text-[15px]">+{plus}</span>}
               <span className="w-8 text-right text-xl">{game.scores[p.id] ?? 0}</span>
             </li>
@@ -234,6 +236,26 @@ export function VoteList({ game, me }: { game: GameState; me: string }) {
         ))}
       </ul>
     </section>
+  )
+}
+
+// a short note on every phone when the host removes a player, it goes away on its own or with OK
+// only removals that happen while this phone is open count as news
+export function LeftNotice({ game }: { game: GameState }) {
+  const latest = game.notice?.n ?? 0
+  const [seen, setSeen] = useState(latest)
+  // hides the note again after a few seconds
+  useEffect(() => {
+    if (latest <= seen) return
+    const t = setTimeout(() => setSeen(latest), 6000)
+    return () => clearTimeout(t)
+  }, [latest, seen])
+  if (!game.notice || latest <= seen) return null
+  return (
+    <div role="status" className="cm-chip cm-in flex items-center gap-3 bg-[#9fd39a] px-4 py-3">
+      <span className="min-w-0 flex-1 text-lg font-extrabold [overflow-wrap:anywhere]">{nameOf(game, game.notice.id)} left the game</span>
+      <button type="button" onClick={() => setSeen(latest)} className={PILL}>OK</button>
+    </div>
   )
 }
 

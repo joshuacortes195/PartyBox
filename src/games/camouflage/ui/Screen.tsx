@@ -7,10 +7,10 @@ import { useWakeLock } from '../../../lib/screen'
 import RulesDrawer from '../../../platform/RulesDrawer'
 import { shieldTaps } from '../../../platform/tapShield'
 import type { HostTools, ScreenProps } from '../../../platform/types'
-import { MAX_PLAYERS, MIN_PLAYERS, clueOrder, cluePlayer, gridHidden, nameOf, playerById, topicOf } from '../engine'
+import { MAX_PLAYERS, MIN_PLAYERS, clueOrder, cluePlayer, gridHidden, inPlay, nameOf, nextDealer, playerById, tieBreaker, topicOf } from '../engine'
 import type { Action, GameState } from '../engine'
 import { GAME_NAME, GO, LIGHT, PILL, tilt } from './look'
-import { Dock, Frame, Grid, GridHidden, PeekAgain, PeekCard, Scoreboard, Sheet, Title, TopicLine, VoteList, Waiting } from './parts'
+import { Dock, Frame, Grid, GridHidden, LeftNotice, PeekAgain, PeekCard, Scoreboard, Sheet, Title, TopicLine, VoteList, Waiting } from './parts'
 import RulesContent from './RulesContent'
 
 type Act = (a: Action) => void
@@ -49,14 +49,30 @@ export default function Screen({ me, code, snap, act, host }: ScreenProps<GameSt
     )
   }
 
+  // the host took this player out after their phone went away
+  if (playerById(game, me)!.left) {
+    return (
+      <Frame>
+        <Title />
+        <h1 className="cm-display m-0 text-4xl font-normal">You're out of this game</h1>
+        <p className="m-0 text-[17px] font-bold">The host removed you because your phone left the game. You'll get a seat again when the host goes back to setup.</p>
+        <Scoreboard game={game} me={me} />
+      </Frame>
+    )
+  }
+
   return <Table game={game} me={me} code={code} act={act} host={host} />
 }
 
 function Table({ game, me, code, act, host }: { game: GameState; me: string; code: string; act: Act; host?: HostTools }) {
   const [rules, setRules] = useState(false)
   const [menu, setMenu] = useState(false)
-  const [ending, setEnding] = useState<null | 'again' | 'setup' | 'skip'>(null)
-  const closeMenu = () => { setMenu(false); setEnding(null) }
+  const [ending, setEnding] = useState<null | 'again' | 'setup' | 'skip' | 'remove'>(null)
+  // the player the host picked to remove, before they confirm
+  const [removing, setRemoving] = useState<string | null>(null)
+  const closeMenu = () => { setMenu(false); setEnding(null); setRemoving(null) }
+  // players the host can remove: everyone still in except the host
+  const removable = inPlay(game).filter((p) => p.id !== me)
 
   // every new step starts at the top of the page, not wherever the last one was scrolled to
   useEffect(() => { window.scrollTo(0, 0) }, [game.phase, game.round])
@@ -81,6 +97,27 @@ function Table({ game, me, code, act, host }: { game: GameState; me: string; cod
             <button type="button" onClick={() => setEnding('skip')} className={LIGHT}>
               {game.phase === 'peek' ? 'Start the clues without waiting' : `Move on from ${nameOf(game, cluePlayer(game))}`}
             </button>
+          ))}
+          {/* takes out a player whose phone is gone for good, so nobody waits on them */}
+          {game.phase !== 'over' && (ending === 'remove' ? (
+            removing ? (
+              <Confirm
+                ask={inPlay(game).length - 1 < MIN_PLAYERS
+                  ? `Remove ${nameOf(game, removing)}? That leaves fewer than ${MIN_PLAYERS} players, so the game ends.`
+                  : `Remove ${nameOf(game, removing)}? Their score stays on the board. If they were the Hider, this round is called off.`}
+                yes={`Yes, remove ${nameOf(game, removing)}`}
+                onYes={() => { host.remove(removing); closeMenu() }} onNo={() => setRemoving(null)} />
+            ) : (
+              <div className="cm-chip flex flex-col gap-2 bg-white p-3">
+                <span className="text-lg font-extrabold">Who left?</span>
+                {removable.map((p) => (
+                  <button key={p.id} type="button" onClick={() => setRemoving(p.id)} className={`${LIGHT} [overflow-wrap:anywhere]`}>{p.name}</button>
+                ))}
+                <button type="button" onClick={() => setEnding(null)} className={LIGHT}>Cancel</button>
+              </div>
+            )
+          ) : (
+            <button type="button" onClick={() => setEnding('remove')} className={LIGHT}>Remove a player who left</button>
           ))}
           {ending === 'again' ? (
             <Confirm ask="Start a new game? Scores go back to 0." yes="Yes, start a new game" onYes={() => { host.playAgain(); closeMenu() }} onNo={() => setEnding(null)} />
@@ -109,6 +146,9 @@ function Table({ game, me, code, act, host }: { game: GameState; me: string; cod
           <button type="button" onClick={() => setMenu(true)} aria-label={host ? 'Menu and host tools' : 'Menu'} className={PILL}>Menu</button>
         </div>
       </header>
+
+      {/* a short note on every phone when the host removes someone */}
+      <LeftNotice game={game} />
 
       {game.phase === 'peek' && <Peek key={game.round} game={game} me={me} act={act} />}
       {game.phase === 'clues' && <Clues game={game} me={me} act={act} />}
@@ -155,7 +195,7 @@ function Peek({ game, me, act }: { game: GameState; me: string; act: Act }) {
         <Dock>
           {hold}
           <button type="button" disabled={ready || !looked} onClick={() => act({ type: 'ready' })} className={GO}>{label}</button>
-          <span role="status" className="text-center text-[15px] font-extrabold">{game.ready.length} of {game.players.length} have looked</span>
+          <span role="status" className="text-center text-[15px] font-extrabold">{game.ready.length} of {inPlay(game).length} have looked</span>
         </Dock>
       )} />
     </>
@@ -206,9 +246,12 @@ const GridOrHidden = ({ game }: { game: GameState }) => (gridHidden(game) ? <Gri
 
 // talk it over, then everyone picks one other player
 function Vote({ game, me, act }: { game: GameState; me: string; act: Act }) {
-  const [sel, setSel] = useState<string | null>(null)
+  const [picked, setSel] = useState<string | null>(null)
   const mine = game.votes[me]
   const voted = game.voted.length
+  const live = inPlay(game)
+  // a pick on someone who just left doesn't count anymore
+  const sel = live.some((p) => p.id === picked) ? picked : null
   return (
     <>
       <GridOrHidden game={game} />
@@ -222,7 +265,7 @@ function Vote({ game, me, act }: { game: GameState; me: string; act: Act }) {
       ) : (
         <>
           <div className="flex flex-col gap-2">
-            {game.players.map((p) => {
+            {live.map((p) => {
               const self = p.id === me
               const on = sel === p.id
               return (
@@ -239,9 +282,9 @@ function Vote({ game, me, act }: { game: GameState; me: string; act: Act }) {
       {/* how many have voted so far */}
       <div className="flex items-center gap-2.5">
         <div className="h-3 flex-1 rounded-full border-2 border-[#12301f] bg-[#c3e2bd]" aria-hidden="true">
-          <div className="h-full rounded-full bg-[#0f5132]" style={{ width: `${(voted / game.players.length) * 100}%` }} />
+          <div className="h-full rounded-full bg-[#0f5132]" style={{ width: `${(voted / live.length) * 100}%` }} />
         </div>
-        <span role="status" className="font-extrabold">{voted} of {game.players.length} voted</span>
+        <span role="status" className="font-extrabold">{voted} of {live.length} voted</span>
       </div>
       <PeekAgain game={game} me={me} />
       {/* the vote button docked at the bottom until you've voted */}
@@ -256,13 +299,18 @@ function Vote({ game, me, act }: { game: GameState; me: string; act: Act }) {
 
 // a tie on the most votes, the dealer picks who's accused
 function Tiebreak({ game, me, act }: { game: GameState; me: string; act: Act }) {
-  const [sel, setSel] = useState<string | null>(null)
+  const [picked, setSel] = useState<string | null>(null)
+  // a pick on a tied player who just left doesn't count anymore
+  const sel = picked && game.tied.includes(picked) ? picked : null
   const names = game.tied.map((id) => nameOf(game, id)).join(', ')
+  // the dealer breaks it, or the next player in seat order if the dealer left
+  const picker = tieBreaker(game)
+  const why = picker === game.dealerId ? 'went first' : 'is next after the player who went first'
   return (
     <>
       <h1 className="cm-display m-0 text-[32px] font-normal leading-none">It's a tie</h1>
-      <p className="m-0 text-base font-bold">Tied on the most votes: {names}. {nameOf(game, game.dealerId)} went first, so they pick who's accused.</p>
-      {game.dealerId === me ? (
+      <p className="m-0 text-base font-bold">Tied on the most votes: {names}. {nameOf(game, picker)} {why}, so they pick who's accused.</p>
+      {picker === me ? (
         <>
           <div className="flex flex-col gap-2">
             {game.tied.map((id) => (
@@ -273,12 +321,12 @@ function Tiebreak({ game, me, act }: { game: GameState; me: string; act: Act }) 
             ))}
           </div>
         </>
-      ) : <Waiting>{nameOf(game, game.dealerId)} is breaking the tie</Waiting>}
+      ) : <Waiting>{nameOf(game, picker)} is breaking the tie</Waiting>}
       {/* the votes under the picks, so the dealer sees the tied names first */}
       <VoteList game={game} me={me} />
       <GridOrHidden game={game} />
-      {/* the dealer's accuse button docked at the bottom */}
-      {game.dealerId === me && (
+      {/* the tie breaker's accuse button docked at the bottom */}
+      {picker === me && (
         <Dock>
           <button type="button" disabled={!sel} onClick={() => sel && act({ type: 'pick', target: sel })} className={`${GO} [overflow-wrap:anywhere]`}>{sel ? `Accuse ${nameOf(game, sel)}` : 'Pick a tied player'}</button>
         </Dock>
@@ -297,7 +345,7 @@ function Guess({ game, me, act }: { game: GameState; me: string; act: Act }) {
     return (
       <>
         <h1 className="cm-display m-0 text-[32px] font-normal leading-none">Caught. Pick the secret word.</h1>
-        <p className="m-0 text-base font-bold">{votesFor} of {game.players.length} voted for you. Tap the word you think everyone else had. Get it and you score 1, miss and everyone else scores 2. You have {tries} left.</p>
+        <p className="m-0 text-base font-bold">{votesFor} of {Object.keys(game.shownVotes).length} voted for you. Tap the word you think everyone else had. Get it and you score 1, miss and everyone else scores 2. You have {tries} left.</p>
         {game.guesses.length > 0 && <p className="m-0 rounded-[14px] bg-[#c3e2bd] p-3 font-extrabold">Not {topicOf(game).words[game.guesses[0]]}. Try again.</p>}
         <Grid game={game} selected={sel} onPick={setSel} />
         <span className="text-sm font-bold">Topic: {topicOf(game).name}</span>
@@ -311,7 +359,7 @@ function Guess({ game, me, act }: { game: GameState; me: string; act: Act }) {
   return (
     <>
       <div className="cm-sticker cm-in flex flex-col gap-1 p-5" style={tilt(-1.5)}>
-        <span className="text-base font-extrabold">{votesFor} of {game.players.length} voted for {nameOf(game, hider)}</span>
+        <span className="text-base font-extrabold">{votesFor} of {Object.keys(game.shownVotes).length} voted for {nameOf(game, hider)}</span>
         <span className="cm-display text-[34px] leading-none">{nameOf(game, hider)} is the Hider</span>
         <span className="text-[15px] font-bold">Caught. They get {tries} at the secret word. Right and they score 1, wrong and everyone else scores 2.</span>
       </div>
@@ -331,6 +379,16 @@ function Reveal({ game, me }: { game: GameState; me: string }) {
   const word = game.word === null ? '?' : topicOf(game).words[game.word]
   // the wrong words the hider picked, for the miss line
   const tried = game.guesses.map((i) => topicOf(game).words[i]).join(' and ')
+  // the round was called off because the hider left, or the game ended before it was done
+  if (game.outcome === 'off' || game.outcome === null) {
+    return (
+      <>
+        <h1 className="cm-display m-0 text-[34px] font-normal leading-none [overflow-wrap:anywhere]">{game.outcome === 'off' ? `${hiderName} left the game` : 'Round not finished'}</h1>
+        <p className="m-0 text-base font-bold">{game.outcome === 'off' ? 'The Hider left, so this round is called off. No points this round.' : 'The game ended before this round was done. No points this round.'}</p>
+        <RevealCard game={game} me={me} word={word} />
+      </>
+    )
+  }
   // the headline for how the round ended
   const head = game.outcome === 'escaped' ? `${hiderName} got away` : game.outcome === 'guessed' ? `${hiderName} named the word` : `${hiderName} missed the word`
   const line = game.outcome === 'escaped'
@@ -342,14 +400,22 @@ function Reveal({ game, me }: { game: GameState; me: string }) {
     <>
       <h1 className="cm-display m-0 text-[34px] font-normal leading-none">{head}</h1>
       <p className="m-0 text-base font-bold">{line}</p>
-      <div className="cm-sticker cm-in flex flex-col items-center gap-1 p-5 text-center" style={tilt(-2)}>
-        <span className="text-base font-extrabold">The word was</span>
-        <span className="cm-display cm-word leading-none [overflow-wrap:anywhere]" style={{ fontSize: word.length <= 10 ? 52 : 36 }}>{word}</span>
-        <span className="mt-2 text-base font-extrabold">The Hider was</span>
-        <span className="cm-display text-[30px] leading-none">{nameOf(game, hider)}{hider === me ? ' (you)' : ''}</span>
-        <span className="mt-1 text-sm font-bold">Topic: {topicOf(game).name}</span>
-      </div>
+      <RevealCard game={game} me={me} word={word} />
     </>
+  )
+}
+
+// the sticker with the word and the hider on it
+function RevealCard({ game, me, word }: { game: GameState; me: string; word: string }) {
+  const hider = game.hiderId
+  return (
+    <div className="cm-sticker cm-in flex flex-col items-center gap-1 p-5 text-center" style={tilt(-2)}>
+      <span className="text-base font-extrabold">The word was</span>
+      <span className="cm-display cm-word leading-none [overflow-wrap:anywhere]" style={{ fontSize: word.length <= 10 ? 52 : 36 }}>{word}</span>
+      <span className="mt-2 text-base font-extrabold">The Hider was</span>
+      <span className="cm-display text-[30px] leading-none [overflow-wrap:anywhere]">{nameOf(game, hider)}{hider === me ? ' (you)' : ''}</span>
+      <span className="mt-1 text-sm font-bold">Topic: {topicOf(game).name}</span>
+    </div>
   )
 }
 
@@ -362,7 +428,7 @@ function Result({ game, me, act }: { game: GameState; me: string; act: Act }) {
       <VoteList game={game} me={me} />
       <Dock>
         <button type="button" onClick={() => act({ type: 'next' })} className={GO}>Next round</button>
-        <span className="text-center text-sm font-bold">{nameOf(game, game.hiderId)} goes first next round. Anyone can tap Next round.</span>
+        <span className="text-center text-sm font-bold">{nameOf(game, nextDealer(game))} goes first next round. Anyone can tap Next round.</span>
       </Dock>
     </>
   )
@@ -376,9 +442,11 @@ function Winner({ game, me, host }: { game: GameState; me: string; host?: HostTo
   return (
     <>
       <div className="cm-sticker cm-in flex flex-col items-center gap-2 bg-[#9fd39a] p-6 text-center" style={{ ...tilt(-2), background: '#9fd39a' }}>
-        <span className="text-base font-extrabold">First to 5 points</span>
-        <span className="cm-display cm-outline text-[46px] leading-none">{head}</span>
+        <span className="text-base font-extrabold">{game.endReason === 'too-few' ? 'Not enough players to keep going' : 'First to 5 points'}</span>
+        <span className="cm-display cm-outline text-[46px] leading-none [overflow-wrap:anywhere]">{head}</span>
       </div>
+      {/* why the game stopped early */}
+      {game.endReason === 'too-few' && <p className="m-0 text-base font-bold">Fewer than {MIN_PLAYERS} players are left, so the game ends here. The highest score among the players still in wins.</p>}
       <Scoreboard game={game} me={me} gained />
       <Reveal game={game} me={me} />
       {host ? (

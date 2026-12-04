@@ -48,6 +48,7 @@ export default function RulesContent() {
 
       <Section id="win" step="5 · WINNING" title="First to 5">
         <P>The host picks the goal before starting. First to {GOAL_POINTS}: the first player to reach {GOAL_POINTS} points wins. If more than one player gets there in the same round, everyone tied on the top score shares the win. Free play: no winner, play as long as you like.</P>
+        <P>If a player leaves for good, the host can take them out from the menu with Remove a player who left. If they were the Hider, the round is called off with no points. Their score stays on the board but they can't win, and if fewer than {MIN_PLAYERS} players are left the game ends and the top score among the rest wins.</P>
       </Section>
     </div>
   )
