@@ -180,13 +180,11 @@ test('a tie at the goal is explained, and a phone that joins mid game gets a sea
   // the wedge numbers sit outside the rim, past the needle tip
   expect(await ana.locator('[data-wedge-label]').count()).toBe(5)
 
-  // the host ends the game, the late phone can take the free seat
+  // the host ends the game, the late phone gets the free seat on its own
   await ana.getByRole('button', { name: 'Menu and host tools' }).click()
   await ana.getByRole('button', { name: 'End game and go back to setup' }).click()
   await ana.getByRole('button', { name: 'Yes, end this game' }).click()
-  await expect(eve.getByRole('heading', { name: 'Not seated yet' })).toBeVisible()
-  await eve.getByRole('button', { name: 'Take a seat' }).click()
-  await expect(eve.getByText("You're in")).toBeVisible()
+  await expect(eve.getByText("You're in")).toBeVisible({ timeout: 10_000 })
   await expect(ana.getByText('5 joined')).toBeVisible()
   // everyone already seated stays seated
   await expect(cam.getByText("You're in")).toBeVisible()
