@@ -2,7 +2,7 @@
 // and checks the game never breaks after every single action
 
 import { describe, expect, it } from 'vitest'
-import { START, createGame, lowestHeld, reduce } from './engine'
+import { START, createGame, hostRemove, lowestHeld, reduce } from './engine'
 import type { Action, GameState } from './engine'
 import { countUp } from './module'
 
@@ -52,7 +52,9 @@ function check(s: GameState, before: GameState, a: Action) {
   // no card shows up twice anywhere
   expect(new Set(all).size).toBe(all.length)
   // every card dealt on this deal is in a hand or on the pile (unless the game just ended)
-  if (s.phase !== 'won') expect(all.length).toBe(n * s.level)
+  // cards of someone the host took out are thrown out, so only count exactly when nobody left this deal
+  if (s.phase !== 'won' && !s.notice.length) expect(all.length).toBe(n * s.level)
+  if (s.phase !== 'won') expect(all.length).toBeLessThanOrEqual((n + s.notice.length) * s.level)
   // the pile only goes up, so every card still held is above the top
   for (let i = 1; i < s.pile.length; i++) expect(s.pile[i]).toBeGreaterThan(s.pile[i - 1])
   const top = s.pile[s.pile.length - 1] ?? 0
@@ -81,7 +83,7 @@ function check(s: GameState, before: GameState, a: Action) {
   }
   // a new level starts its try count over
   if (s.level > before.level) expect(s.levelMistakes).toBe(0)
-  // there's no losing, only focus, play or won
+  // there's no losing, only focus, play or won (stopped only comes from the host removing players)
   expect(['focus', 'play', 'won']).toContain(s.phase)
   // play only happens when unlocked
   if (a.type === 'play' && before.phase !== 'play') expect(s).toBe(before)
@@ -91,9 +93,12 @@ function check(s: GameState, before: GameState, a: Action) {
 }
 
 describe('bot playtest', () => {
-  it('plays 600 full games across every table size and every one ends in a win', () => {
+  it('plays 600 full games across every table size, every one ends in a win unless removals leave one player', () => {
     const wins = { 2: 0, 3: 0, 4: 0 } as Record<number, number>
     let mistakes = 0
+    // games that ended with one player left, and wins after someone was removed
+    let stopped = 0
+    let wonShort = 0
     for (let seed = 1; seed <= 600; seed++) {
       const r = bot(seed)
       const n = 2 + (seed % 3)
@@ -102,21 +107,52 @@ describe('bot playtest', () => {
       let s = createGame({ players: Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `P${i}` })) }, seed)
 
       // play until the game ends, with a hard cap so a stuck game fails loudly
+      // every fifth table has phones die at random moments, the host (p0) never goes
+      const dropping = seed % 5 === 0
+      let removed = 0
       let steps = 0
-      while (s.phase !== 'won' && steps < 20000) {
+      while (s.phase !== 'won' && s.phase !== 'stopped' && steps < 20000) {
+        if (dropping && r() < 0.01) {
+          const gone = s.players.filter((p) => p.id !== 'p0')
+          const who = gone[Math.floor(r() * gone.length)]
+          const next = hostRemove(s, who.id)
+          expect(next, `seed ${seed} step ${steps} remove ${who.id} was refused`).not.toBe(s)
+          removed++
+          // they're gone, nobody waits on them, the level and the levels to win stay put
+          expect(next.players.some((p) => p.id === who.id)).toBe(false)
+          expect(next.focused).not.toContain(who.id)
+          expect(next.lastLevel).toBe(START[n].levels)
+          expect(next.level).toBeGreaterThanOrEqual(s.level)
+          expect(next.mistakes).toBe(s.mistakes)
+          // down to one player is the only way it stops
+          expect(next.phase === 'stopped').toBe(next.players.length === 1)
+          if (next.phase !== 'stopped') check(next, s, { type: 'focus' })
+          s = next
+          steps++
+          continue
+        }
         const [a, from] = nextMove(s, r, care)
         const next = reduce(s, a, from)
         check(next, s, a)
         s = next
         steps++
       }
+      expect(s.players.length).toBe(n - removed)
+      if (s.phase === 'stopped') {
+        stopped++
+        continue
+      }
       expect(s.phase, `seed ${seed} never finished`).toBe('won')
       // the win only comes after the last level for this table size
       expect(s.level).toBe(START[n].levels)
       wins[n]++
+      if (removed) wonShort++
       mistakes += s.mistakes
     }
-    expect(wins[2] + wins[3] + wins[4]).toBe(600)
+    expect(wins[2] + wins[3] + wins[4] + stopped).toBe(600)
+    // removals really happen, some tables finish anyway and some run out of players
+    expect(stopped).toBeGreaterThan(0)
+    expect(wonShort).toBeGreaterThan(0)
     for (const n of [2, 3, 4]) expect(wins[n]).toBeGreaterThan(0)
     // mistakes and re-deals really happen along the way
     expect(mistakes).toBeGreaterThan(0)

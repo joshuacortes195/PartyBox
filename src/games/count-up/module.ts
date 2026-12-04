@@ -1,7 +1,7 @@
 // plugs count up into the platform: how a game starts, who can make which move, and what stays private
 
 import type { GameModule } from '../../platform/types'
-import { createGame, reduce } from './engine'
+import { createGame, hostRemove, reduce } from './engine'
 import type { Action, GameConfig, GameState } from './engine'
 
 // the copy everyone gets: every hand emptied out (counts stay) and the shuffle seed wiped
@@ -20,6 +20,8 @@ export const countUp: GameModule<GameState, Action, GameConfig> = {
   hide: (s) => ({ pub: publicGame(s), secrets: Object.fromEntries(s.players.map((p) => [p.id, p.hand])) }),
   // puts this phone's own hand back in
   reveal: (pub, mine, me) => ({ ...pub, players: pub.players.map((p) => (p.id === me && Array.isArray(mine) ? { ...p, hand: mine as number[] } : p)) }),
+  // takes out a player whose phone died, their cards get thrown out
+  hostRemove: (s, id) => hostRemove(s, id),
   // undo would hand back cards everyone already saw
   undo: false,
 }

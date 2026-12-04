@@ -33,7 +33,16 @@ export interface Mistake {
   seq: number
 }
 
-export type Phase = 'focus' | 'play' | 'won'
+// a player the host took out because their phone died, and the cards they still held
+export interface Gone {
+  id: string
+  name: string
+  cards: number[]
+  seq: number
+}
+
+// stopped is the end when too few players are left to keep going
+export type Phase = 'focus' | 'play' | 'won' | 'stopped'
 
 export interface GameState {
   players: Player[]
@@ -51,6 +60,10 @@ export interface GameState {
   event: Mistake | null
   // the level just finished, shown on the next level's focus screen
   cleared: number | null
+  // everyone the host took out, so their name still shows on old mistakes
+  gone: Gone[]
+  // the ones taken out during this deal, shown in a small notice on every phone
+  notice: Gone[]
   seed: number
   // counter the screens watch to fire sounds and animations
   seq: number
@@ -92,7 +105,7 @@ const withHands = (players: Player[], hands: number[][]): Player[] =>
 function deal(s: GameState, level: number): GameState {
   const [deck, seed] = shuffle(Array.from({ length: DECK_SIZE }, (_, i) => i + 1), s.seed)
   const hands = s.players.map((_, i) => deck.slice(i * level, (i + 1) * level).sort((a, b) => a - b))
-  return { ...s, seed, level, players: withHands(s.players, hands), phase: 'focus', focused: [], pile: [], lastPlay: null }
+  return { ...s, seed, level, players: withHands(s.players, hands), phase: 'focus', focused: [], pile: [], lastPlay: null, notice: [] }
 }
 
 export function createGame(config: GameConfig, seed: number): GameState {
@@ -102,7 +115,7 @@ export function createGame(config: GameConfig, seed: number): GameState {
     players: config.players.map((p) => ({ id: p.id, name: p.name, hand: [], count: 0 })),
     level: 1, lastLevel: start.levels,
     phase: 'focus', focused: [], pile: [], lastPlay: null,
-    levelMistakes: 0, mistakes: 0, event: null, cleared: null, seed: seed >>> 0, seq: 0,
+    levelMistakes: 0, mistakes: 0, event: null, cleared: null, gone: [], notice: [], seed: seed >>> 0, seq: 0,
   }
   return deal(base, 1)
 }
@@ -143,7 +156,7 @@ function play(s: GameState, from: string, card: number): GameState {
 export function reduce(s: GameState, a: Action, from: string): GameState {
   // only seated players can do anything, and nothing happens once the game is won
   if (!a || typeof a !== 'object' || !playerById(s, from)) return s
-  if (s.phase === 'won') return s
+  if (s.phase === 'won' || s.phase === 'stopped') return s
 
   switch (a.type) {
     // tapping i'm focused, play unlocks once everyone has
@@ -158,6 +171,25 @@ export function reduce(s: GameState, a: Action, from: string): GameState {
       return play(s, from, a.card)
   }
   return s
+}
+
+// host fix for a player whose phone died: they're out, their cards are thrown out and play carries on
+export function hostRemove(s: GameState, id: string): GameState {
+  const p = playerById(s, id)
+  if (!p || (s.phase !== 'focus' && s.phase !== 'play')) return s
+  const seq = s.seq + 1
+  const left: Gone = { id, name: p.name, cards: p.hand, seq }
+  const players = s.players.filter((x) => x.id !== id)
+  // they no longer count for the focus gate
+  const focused = s.focused.filter((x) => x !== id)
+  const next: GameState = { ...s, seq, players, focused, gone: [...s.gone, left], notice: [...s.notice, left] }
+  // one player can't play a team game, so it ends there with no win
+  if (players.length < 2) return { ...next, phase: 'stopped', focused: [] }
+  // everyone left was already focused, so play unlocks
+  if (next.phase === 'focus' && focused.length >= players.length) return { ...next, phase: 'play', event: null, cleared: null }
+  // their cards were the last ones out, so the level is done, and the notice carries over to the next deal
+  if (next.phase === 'play' && allEmpty(next)) return { ...finishLevel(next), notice: next.notice }
+  return next
 }
 
 // the lowest card anyone still holds, for the bots and tests

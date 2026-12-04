@@ -1,7 +1,7 @@
 // unit tests for every count up rule
 
 import { describe, expect, it } from 'vitest'
-import { DECK_SIZE, START, createGame, reduce } from './engine'
+import { DECK_SIZE, START, createGame, hostRemove, reduce } from './engine'
 import type { Action, GameState } from './engine'
 import { countUp } from './module'
 
@@ -260,5 +260,102 @@ describe('secrets', () => {
       }
       expect(countUp.undo).toBe(false)
     }
+  })
+})
+
+describe('removing a player who left', () => {
+  it('during focus: their cards are thrown out and they stop holding up the focus gate', () => {
+    let s = stack(game(3), [[20, 40], [34, 71], [55, 90]], { level: 2 })
+    s = act(s, { type: 'focus' }, 'p0')
+    s = hostRemove(s, 'p1')
+    expect(s.players.map((p) => p.id)).toEqual(['p0', 'p2'])
+    expect(s.notice).toEqual([{ id: 'p1', name: 'P1', cards: [34, 71], seq: s.seq }])
+    expect(s.gone.map((g) => g.name)).toEqual(['P1'])
+    expect(s.phase).toBe('focus')
+    // the last one still to focus unlocks play
+    s = act(s, { type: 'focus' }, 'p2')
+    expect(s.phase).toBe('play')
+    expect(s.level).toBe(2)
+    // their old phone can't do anything now
+    expect(act(s, { type: 'play', card: 34 }, 'p1')).toBe(s)
+  })
+
+  it('during focus: if everyone left was already focused, play starts', () => {
+    let s = stack(game(3), [[20], [34], [55]])
+    s = act(act(s, { type: 'focus' }, 'p0'), { type: 'focus' }, 'p2')
+    s = hostRemove(s, 'p1')
+    expect(s.phase).toBe('play')
+    expect(s.focused).toEqual(['p0', 'p2'])
+  })
+
+  it('during play: play carries on at the same level and the counts stay right', () => {
+    let s = focusAll(stack(game(3), [[10, 60], [34, 71], [55, 90]], { level: 2 }))
+    s = act(s, { type: 'play', card: 10 }, 'p0')
+    s = hostRemove(s, 'p1')
+    expect(s.phase).toBe('play')
+    expect(s.level).toBe(2)
+    expect(s.pile).toEqual([10])
+    expect(s.notice[0].cards).toEqual([34, 71])
+    expect(s.mistakes).toBe(0)
+  })
+
+  it('a removal that would have caused a mistake: their lower card no longer counts', () => {
+    let s = focusAll(stack(game(3), [[50], [20], [80]]))
+    s = hostRemove(s, 'p1')
+    s = act(s, { type: 'play', card: 50 }, 'p0')
+    expect(s.mistakes).toBe(0)
+    expect(s.pile).toEqual([50])
+  })
+
+  it('a removal that empties the last hands clears the level, and the next deal uses the players left', () => {
+    let s = focusAll(stack(game(3), [[10, 20], [30, 40], [5, 6]], { level: 2 }))
+    for (const [c, who] of [[5, 'p2'], [6, 'p2'], [10, 'p0'], [20, 'p0']] as const) s = act(s, { type: 'play', card: c }, who)
+    s = hostRemove(s, 'p1')
+    expect(s.level).toBe(3)
+    expect(s.cleared).toBe(2)
+    expect(s.phase).toBe('focus')
+    expect(s.players).toHaveLength(2)
+    for (const p of s.players) expect(p.hand).toHaveLength(3)
+    // the notice still says what got thrown out
+    expect(s.notice[0].cards).toEqual([30, 40])
+    // levels to win stay what they were at the start
+    expect(s.lastLevel).toBe(START[3].levels)
+  })
+
+  it('the notice goes away on the next deal', () => {
+    let s = focusAll(stack(game(3), [[50], [20], [80]]))
+    s = hostRemove(s, 'p1')
+    s = act(s, { type: 'play', card: 80 }, 'p2')
+    expect(s.mistakes).toBe(1)
+    expect(s.notice).toEqual([])
+    expect(s.gone).toHaveLength(1)
+    for (const p of s.players) expect(p.hand).toHaveLength(1)
+  })
+
+  it('down to 1 player ends the game with no win', () => {
+    let s = focusAll(stack(game(2), [[10], [20]]))
+    s = hostRemove(s, 'p1')
+    expect(s.phase).toBe('stopped')
+    expect(s.players.map((p) => p.id)).toEqual(['p0'])
+    // nothing moves after that
+    expect(act(s, { type: 'play', card: 10 }, 'p0')).toBe(s)
+    expect(hostRemove(s, 'p0')).toBe(s)
+  })
+
+  it('ignores unknown players, a second remove and a finished game', () => {
+    const s = game(3)
+    expect(hostRemove(s, 'nobody')).toBe(s)
+    const once = hostRemove(s, 'p2')
+    expect(hostRemove(once, 'p2')).toBe(once)
+    let won = game(2)
+    while (won.phase !== 'won') won = clear(won)
+    expect(hostRemove(won, 'p1')).toBe(won)
+    expect(countUp.hostRemove).toBeDefined()
+  })
+
+  it('the public copy keeps hands secret after a removal', () => {
+    const s = hostRemove(focusAll(stack(game(3), [[11, 47], [58, 72], [83, 96]], { level: 2 })), 'p1')
+    const text = JSON.stringify(countUp.hide!(s).pub)
+    for (const c of [11, 47, 83, 96]) expect(text).not.toContain(`${c}`)
   })
 })
