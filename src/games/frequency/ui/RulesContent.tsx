@@ -58,6 +58,7 @@ export default function RulesContent() {
 
       <Section id="phones" step="5 · PHONES" title="Who sees what">
         <P>Everybody sees the card, the clue and the needle move live. Only the Tuner's phone has the target until the reveal, and it stays behind a cover until the Tuner taps to open it.</P>
+        <P><b className="text-[#ffb547]">A phone dies:</b> the host can remove that player from the menu. If they were the Tuner, the card is dropped unscored and their team goes again with the next Tuner. A team left with 1 player loses, and a co-op game with 1 player left ends with the total so far.</P>
       </Section>
     </div>
   )
