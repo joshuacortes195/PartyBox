@@ -1,6 +1,6 @@
 // every player's phone, the host's included: the bridge board up top and whatever you have to do below
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { prettyCode } from '../../../lib/storage'
 import { useWakeLock } from '../../../lib/screen'
@@ -9,6 +9,8 @@ import type { HostTools, ScreenProps } from '../../../platform/types'
 import { CREW_TO_WIN, MUTINY_TO_WIN, ineligibleReason, living, nameOf, playerById, powerTrack, vetoUnlocked } from '../engine'
 import type { Action, BcEvent, Card, GameState, Player, Role } from '../engine'
 import { CARD_NAME, GAME_NAME, POWER_HELP, POWER_NAME, POWER_SHORT, ROLE_GOAL, ROLE_NAME, WIN_TEXT, knowledgeText } from '../words'
+import { freshNews, newsText, seenNow } from '../news'
+import type { Seen } from '../news'
 import RulesContent from './RulesContent'
 import '../theme.css'
 
@@ -95,6 +97,11 @@ function Picker({ game, me, reasonFor, selected, onSelect }: { game: GameState; 
   )
 }
 
+// keeps the confirm button stuck to the bottom of the screen, so a long player list can't push it out of sight
+const Dock = ({ children }: { children: React.ReactNode }) => (
+  <div className="sticky bottom-0 z-10 -mx-4 -mb-4 flex flex-col gap-2 rounded-b-2xl border-t border-[#3a4a80] bg-[#0e1430] px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">{children}</div>
+)
+
 // a bottom sheet for menus and news
 const Sheet = ({ title, children, onClose }: { title: string; children: React.ReactNode; onClose: () => void }) => (
   <div className="fixed inset-0 z-30 flex items-end justify-center bg-[rgba(3,5,16,0.75)]" onClick={onClose}>
@@ -149,14 +156,30 @@ function Bridge({ game, me, code, act, host }: { game: GameState; me: Player; co
   const [rules, setRules] = useState(false)
   const [menu, setMenu] = useState(false)
   const [ending, setEnding] = useState<null | 'again' | 'setup'>(null)
-  // news from before this phone loaded isn't news
-  const [seen, setSeen] = useState(() => game.events.at(-1)?.seq ?? 0)
-  const fresh = game.events.filter((e) => e.seq > seen && e.k !== 'win')
+  // host picking a player who left, then confirming
+  const [removing, setRemoving] = useState<string | null>(null)
+  const [removeOpen, setRemoveOpen] = useState(false)
+  // news from before this phone loaded isn't news, a new game starts the count over
+  const [seen, setSeen] = useState<Seen>(() => seenNow(game))
+  const fresh = freshNews(game, seen, me.id)
   const myRole = game.roles[me.id] as Role | undefined
+
+  // a new step starts at the top of the page
+  useEffect(() => {
+    window.scrollTo({ top: 0 })
+  }, [game.phase, game.run])
+
+  // closes the menu and forgets any half done choice
+  const closeMenu = () => {
+    setMenu(false)
+    setEnding(null)
+    setRemoveOpen(false)
+    setRemoving(null)
+  }
 
   // the menu, with host tools on the host's phone
   const menuSheet = menu && (
-    <Sheet title={host ? 'Host tools' : 'Menu'} onClose={() => { setMenu(false); setEnding(null) }}>
+    <Sheet title={host ? 'Host tools' : 'Menu'} onClose={closeMenu}>
       <div className="rounded-[10px] border border-[#3a4a80] bg-[#10183a] p-3 text-center">
         <div className="text-xs font-bold tracking-[0.14em] text-[#9aa6d6]">ROOM CODE</div>
         <div className="text-4xl font-bold tracking-[0.06em] text-[#7fe3ff]">{prettyCode(code)}</div>
@@ -165,6 +188,23 @@ function Bridge({ game, me, code, act, host }: { game: GameState; me: Player; co
         <>
           {/* a phone that died on the role screen would hold everyone up */}
           {game.phase === 'reveal' && <button type="button" onClick={() => { host.skip(); setMenu(false) }} className={SECONDARY}>Start without waiting for everyone</button>}
+          {/* takes out a player whose phone is gone, so nobody waits on them */}
+          {game.phase !== 'over' && (removeOpen ? (
+            <div className="flex flex-col gap-2 rounded-xl border border-[#3a4a80] p-3">
+              <span className="text-lg font-bold">Who left?</span>
+              <span className="text-[15px] text-[#b8c2ea]">They are out like an ejected player and their role stays secret. If they were the Traitor, the game ends with no winner.</span>
+              <Picker game={game} me={me.id} reasonFor={(p) => (p.id === me.id ? 'You' : p.left ? 'Left the game' : p.ejected ? 'Ejected' : null)} selected={removing} onSelect={setRemoving} />
+              {/* confirm stays in sight at the bottom of the sheet with 10 players */}
+              <div className="sticky -bottom-7 flex flex-col gap-2 bg-[#0e1430] pb-7 pt-2">
+                {removing && (
+                  <button type="button" onClick={() => { host.remove(removing); closeMenu() }} className={DANGER}>Yes, remove {nameOf(game, removing)}</button>
+                )}
+                <button type="button" onClick={() => { setRemoveOpen(false); setRemoving(null) }} className={SECONDARY}>Cancel</button>
+              </div>
+            </div>
+          ) : (
+            <button type="button" onClick={() => setRemoveOpen(true)} className={SECONDARY}>Remove a player who left</button>
+          ))}
           {ending === 'again' ? (
             <button type="button" onClick={() => { host.playAgain(); setMenu(false); setEnding(null) }} className={PRIMARY}>Yes, deal new roles</button>
           ) : (
@@ -199,7 +239,7 @@ function Bridge({ game, me, code, act, host }: { game: GameState; me: Player; co
         <GameOver game={game} me={me} host={host} />
       ) : (
         <>
-          {me.ejected && <p className="m-0 rounded-xl border-2 border-[#ff8a5c] p-3 text-[15px] font-bold text-[#ff8a5c]">You were ejected. You can watch, but you can't vote or be picked.</p>}
+          {me.ejected && <p className="m-0 rounded-xl border-2 border-[#ff8a5c] p-3 text-[15px] font-bold text-[#ff8a5c]">{me.left ? 'The host took you out of the game because you left.' : 'You were ejected.'} You can watch, but you can't vote or be picked.</p>}
           <Board game={game} me={me} />
           <Turn key={`${game.phase}-${game.captainId}-${game.powerTarget ?? ''}-${game.vetoRefused}`} game={game} me={me} act={act} />
           {myRole && <MyRole game={game} me={me} role={myRole} />}
@@ -207,10 +247,10 @@ function Bridge({ game, me, code, act, host }: { game: GameState; me: Player; co
       )}
 
       {/* news everyone should hear about, shown until this phone taps it away */}
-      {fresh.length > 0 && game.phase !== 'reveal' && (
-        <Sheet title="What just happened" onClose={() => setSeen(game.events.at(-1)!.seq)}>
+      {fresh.length > 0 && (
+        <Sheet title="What just happened" onClose={() => setSeen(seenNow(game))}>
           {fresh.map((e, i) => <News key={i} game={game} e={e} me={me.id} />)}
-          <button type="button" onClick={() => setSeen(game.events.at(-1)!.seq)} className={PRIMARY}>Got it</button>
+          <button type="button" onClick={() => setSeen(seenNow(game))} className={PRIMARY}>Got it</button>
         </Sheet>
       )}
 
@@ -224,12 +264,14 @@ function Bridge({ game, me, code, act, host }: { game: GameState; me: Player; co
 
 // one piece of news in plain words
 function News({ game, e, me }: { game: GameState; e: BcEvent; me: string }) {
+  // a name on its own in the vote list
   const who = (id: string) => (id === me ? 'You' : nameOf(game, id))
+  const text = newsText(game, e, me)
   if (e.k === 'vote') {
     return (
       <div className="flex flex-col gap-2 rounded-xl border border-[#3a4a80] p-3">
         <span className={`text-xl font-bold ${e.passed ? 'text-[#7fe3ff]' : 'text-[#ff8a5c]'}`}>{e.passed ? 'Vote passed' : 'Vote failed'}</span>
-        <span className="text-[15px] text-[#b8c2ea]">Captain {nameOf(game, e.captainId)}, First Officer {nameOf(game, e.officerId)}</span>
+        <span className="text-[15px] text-[#b8c2ea]">{text}</span>
         {/* everyone's vote, shown together */}
         <ul className="m-0 grid list-none grid-cols-2 gap-1.5 p-0">
           {Object.entries(e.votes).map(([id, yes]) => (
@@ -242,13 +284,10 @@ function News({ game, e, me }: { game: GameState; e: BcEvent; me: string }) {
     )
   }
   const line = (text: string, color = '#e6ecff') => <p className="m-0 rounded-xl border border-[#3a4a80] p-3 text-lg font-bold" style={{ color }}>{text}</p>
-  if (e.k === 'enact') return line(e.chaos ? `3 failed votes in a row. The top directive was enacted: ${CARD_NAME[e.card]}. No power, and anyone can be First Officer next.` : `A ${CARD_NAME[e.card]} was enacted.`, e.card === 'crew' ? '#7fe3ff' : '#ff8a5c')
-  if (e.k === 'veto') return line(e.agreed ? 'Veto agreed. Both directives were scrapped and the failed votes went up by 1.' : 'The Captain refused the veto. The First Officer has to enact one.')
-  if (e.k === 'scan') return line(`${who(e.by)} scanned ${who(e.target)}'s loyalty.`)
-  if (e.k === 'peek') return line(`${who(e.by)} is looking at the next 3 directives.`)
-  if (e.k === 'pick') return line(`${who(e.by)} picked ${who(e.target)} as the next Captain.`)
-  if (e.k === 'eject') return line(`${who(e.by)} ejected ${who(e.target)}. ${e.target === me ? 'You are' : 'They are'} out of the game.`, '#ff8a5c')
-  return null
+  if (e.k === 'win') return null
+  // orange for things that hurt, cyan for crew directives
+  const color = e.k === 'enact' ? (e.card === 'crew' ? '#7fe3ff' : '#ff8a5c') : e.k === 'eject' || e.k === 'left' ? '#ff8a5c' : '#e6ecff'
+  return line(text, color)
 }
 
 // both tracks, failed votes, the draw pile and who holds office
@@ -257,27 +296,27 @@ function Board({ game, me }: { game: GameState; me: Player }) {
   const next = game.mutiny < 5 ? track[game.mutiny] : null
   // what the next mutiny directive does
   const nextText = game.mutiny >= 5 ? 'Next mutiny: Mutineers win' : `Next mutiny: ${next ? POWER_NAME[next] : 'no power'}${game.mutiny === 4 ? ', veto unlocks' : ''}`
-  const officerLabel = game.phase === 'nominate' ? 'First Officer' : game.phase === 'vote' ? 'Nominee' : 'First Officer'
+  const officerLabel = game.phase === 'vote' ? 'Nominated First Officer' : 'First Officer'
   return (
     <section aria-label="Ship board" className="flex flex-col gap-2.5">
       {/* crew track, 5 slots */}
-      <div className="flex items-center gap-2.5">
-        <span className="w-[92px] shrink-0 text-[13px] font-bold text-[#7fe3ff]">Crew {game.crew}/{CREW_TO_WIN}</span>
-        <div className="grid flex-1 grid-cols-5 gap-1">
+      <div className="flex flex-col gap-1">
+        <span className="text-[13px] font-bold text-[#7fe3ff]">Crew {game.crew}/{CREW_TO_WIN}</span>
+        <div className="grid grid-cols-5 gap-1">
           {Array.from({ length: CREW_TO_WIN }, (_, i) => <div key={i} className={`h-3.5 rounded-[3px] ${i < game.crew ? 'bg-[#7fe3ff]' : 'bg-[#1d2650]'} ${i === game.crew - 1 ? 'bc-glow' : ''}`} />)}
         </div>
       </div>
-      {/* mutiny track, 6 slots with the power under each */}
-      <div className="flex items-start gap-2.5">
-        <span className="w-[92px] shrink-0 text-[13px] font-bold text-[#ff8a5c]">Mutiny {game.mutiny}/{MUTINY_TO_WIN}</span>
-        <div className="grid flex-1 grid-cols-6 gap-1">
+      {/* mutiny track, 6 slots across the full width with the power under each */}
+      <div className="flex flex-col gap-1">
+        <span className="text-[13px] font-bold text-[#ff8a5c]">Mutiny {game.mutiny}/{MUTINY_TO_WIN}</span>
+        <div className="grid grid-cols-6 gap-1">
           {Array.from({ length: MUTINY_TO_WIN }, (_, i) => {
             const p = track[i]
             const label = i === 5 ? 'Win' : p ? `${POWER_SHORT[p]}${i === 4 ? ' + veto' : ''}` : ''
             return (
               <div key={i} className="flex flex-col gap-0.5">
                 <div className={`h-3.5 rounded-[3px] ${i < game.mutiny ? 'bg-[#ff8a5c]' : 'bg-[#1d2650]'} ${i === game.mutiny - 1 ? 'bc-glow' : ''}`} />
-                <span className="text-[10px] leading-tight text-[#9aa6d6]">{label}</span>
+                <span className="break-words text-[12px] leading-tight text-[#b8c2ea]">{label}</span>
               </div>
             )
           })}
@@ -328,7 +367,9 @@ function Turn({ game, me, act }: { game: GameState; me: Player; act: Act }) {
           <h2 className="m-0 text-[22px] font-bold leading-tight">You're Captain this round. Pick your First Officer.</h2>
           <span className="text-[15px] text-[#b8c2ea]">Greyed out players can't be picked this time.</span>
           <Picker game={game} me={me.id} reasonFor={(p) => (p.id === me.id ? 'You' : ineligibleReason(game, p.id))} selected={sel} onSelect={setSel} />
-          <button type="button" disabled={!sel} onClick={() => sel && act({ type: 'nominate', target: sel })} className={PRIMARY}>{sel ? `Put ${nameOf(game, sel)} up for the vote` : 'Pick someone first'}</button>
+          <Dock>
+            <button type="button" disabled={!sel} onClick={() => sel && act({ type: 'nominate', target: sel })} className={PRIMARY}>{sel ? `Put ${nameOf(game, sel)} up for the vote` : 'Pick someone first'}</button>
+          </Dock>
         </section>
       )
 
@@ -342,7 +383,7 @@ function Turn({ game, me, act }: { game: GameState; me: Player; act: Act }) {
           <p className="m-0 text-[17px]">Captain <b>{captain}</b> with First Officer <b>{officer}</b></p>
           <span role="status" className="text-[15px] text-[#b8c2ea]">{game.voted.length} of {aboard} voted. Votes show together when everyone is in.</span>
           {me.ejected ? (
-            <span className="text-[15px] font-bold text-[#9aa6d6]">You were ejected, so you don't vote.</span>
+            <span className="text-[15px] font-bold text-[#9aa6d6]">You're out of the game, so you don't vote.</span>
           ) : mine !== undefined || game.voted.includes(me.id) ? (
             <span className="text-lg font-bold">You voted {mine === undefined ? '' : mine ? 'Yes' : 'No'}. Waiting for the others<span className="anim-dots">...</span></span>
           ) : (
@@ -407,7 +448,7 @@ function Turn({ game, me, act }: { game: GameState; me: Player; act: Act }) {
     case 'power': {
       const power = game.power!
       if (!isCaptain) return <Waiting>{captain} (Captain) is using a power: {POWER_NAME[power]}</Waiting>
-      const others = (p: Player) => (p.id === me.id ? 'You' : p.ejected ? 'Ejected' : null)
+      const others = (p: Player) => (p.id === me.id ? 'You' : p.left ? 'Left the game' : p.ejected ? 'Ejected' : null)
       return (
         <section className={PANEL}>
           <span className="text-sm font-bold tracking-[0.12em] text-[#ff8a5c]">POWER</span>
@@ -418,7 +459,9 @@ function Turn({ game, me, act }: { game: GameState; me: Player; act: Act }) {
           {power === 'scan' && !game.powerTarget && (
             <>
               <Picker game={game} me={me.id} reasonFor={(p) => others(p) ?? (game.scanned.includes(p.id) ? 'Already scanned' : null)} selected={sel} onSelect={setSel} />
-              <button type="button" disabled={!sel} onClick={() => sel && act({ type: 'scan', target: sel })} className={PRIMARY}>{sel ? `Scan ${nameOf(game, sel)}` : 'Pick someone to scan'}</button>
+              <Dock>
+                <button type="button" disabled={!sel} onClick={() => sel && act({ type: 'scan', target: sel })} className={PRIMARY}>{sel ? `Scan ${nameOf(game, sel)}` : 'Pick someone to scan'}</button>
+              </Dock>
             </>
           )}
           {power === 'scan' && game.powerTarget && (() => {
@@ -449,7 +492,9 @@ function Turn({ game, me, act }: { game: GameState; me: Player; act: Act }) {
           {power === 'pick' && (
             <>
               <Picker game={game} me={me.id} reasonFor={others} selected={sel} onSelect={setSel} />
-              <button type="button" disabled={!sel} onClick={() => sel && act({ type: 'pick', target: sel })} className={PRIMARY}>{sel ? `Make ${nameOf(game, sel)} the next Captain` : 'Pick the next Captain'}</button>
+              <Dock>
+                <button type="button" disabled={!sel} onClick={() => sel && act({ type: 'pick', target: sel })} className={PRIMARY}>{sel ? `Make ${nameOf(game, sel)} the next Captain` : 'Pick the next Captain'}</button>
+              </Dock>
             </>
           )}
 
@@ -457,14 +502,16 @@ function Turn({ game, me, act }: { game: GameState; me: Player; act: Act }) {
           {power === 'eject' && (
             <>
               <Picker game={game} me={me.id} reasonFor={others} selected={sel} onSelect={(id) => { setSel(id); setConfirm(false) }} />
-              {confirm && sel ? (
-                <div className="flex gap-3">
-                  <button type="button" onClick={() => act({ type: 'eject', target: sel })} className={`${DANGER} flex-1`}>Yes, eject {nameOf(game, sel)}</button>
-                  <button type="button" onClick={() => setConfirm(false)} className={SECONDARY}>Cancel</button>
-                </div>
-              ) : (
-                <button type="button" disabled={!sel} onClick={() => setConfirm(true)} className={DANGER}>{sel ? `Eject ${nameOf(game, sel)}` : 'Pick someone to eject'}</button>
-              )}
+              <Dock>
+                {confirm && sel ? (
+                  <div className="flex gap-3">
+                    <button type="button" onClick={() => act({ type: 'eject', target: sel })} className={`${DANGER} flex-1`}>Yes, eject {nameOf(game, sel)}</button>
+                    <button type="button" onClick={() => setConfirm(false)} className={SECONDARY}>Cancel</button>
+                  </div>
+                ) : (
+                  <button type="button" disabled={!sel} onClick={() => setConfirm(true)} className={DANGER}>{sel ? `Eject ${nameOf(game, sel)}` : 'Pick someone to eject'}</button>
+                )}
+              </Dock>
             </>
           )}
         </section>
@@ -486,7 +533,7 @@ function RoleReveal({ game, me, act }: { game: GameState; me: Player; act: Act }
         {role ? <RoleCard game={game} me={me} role={role} /> : <Waiting>Unlocking your role</Waiting>}
       </Cover>
       <button type="button" disabled={ready} onClick={() => act({ type: 'ready' })} className={PRIMARY}>{ready ? 'Waiting for the others' : "I'm ready"}</button>
-      <span role="status" className="text-center text-sm text-[#9aa6d6]">{game.ready.length} of {game.players.length} players ready</span>
+      <span role="status" className="text-center text-sm text-[#9aa6d6]">{living(game).filter((p) => game.ready.includes(p.id)).length} of {living(game).length} players ready</span>
     </section>
   )
 }
@@ -536,13 +583,15 @@ function MyRole({ game, me, role }: { game: GameState; me: Player; role: Role })
 // the end: who won, why, and every role
 function GameOver({ game, me, host }: { game: GameState; me: Player; host?: HostTools }) {
   const crewWon = game.winner === 'crew'
-  const color = crewWon ? '#7fe3ff' : '#ff8a5c'
+  // nobody wins when the traitor left or too few were left
+  const noWinner = game.winner === null
+  const color = noWinner ? '#e6ecff' : crewWon ? '#7fe3ff' : '#ff8a5c'
   const myRole = game.roles[me.id] as Role | undefined
   const iWon = myRole ? (myRole === 'crew') === crewWon : false
   return (
     <section className={PANEL} style={{ borderColor: color }}>
-      <span className="text-sm font-bold text-[#9aa6d6]">{iWon ? 'Your side won' : 'Your side lost'}</span>
-      <h1 className="m-0 text-[40px] font-bold leading-none" style={{ color }}>{crewWon ? 'The Crew win' : 'The Mutineers win'}</h1>
+      <span className="text-sm font-bold text-[#9aa6d6]">{noWinner ? 'The game was stopped' : iWon ? 'Your side won' : 'Your side lost'}</span>
+      <h1 className="m-0 text-[40px] font-bold leading-none" style={{ color }}>{noWinner ? 'Nobody wins' : crewWon ? 'The Crew win' : 'The Mutineers win'}</h1>
       <span className="text-lg">{game.winReason ? WIN_TEXT[game.winReason] : ''}</span>
       <span className="text-[15px] text-[#b8c2ea]">Crew {game.crew}/{CREW_TO_WIN} · Mutiny {game.mutiny}/{MUTINY_TO_WIN}</span>
       {/* every role, out in the open now */}
@@ -552,7 +601,7 @@ function GameOver({ game, me, host }: { game: GameState; me: Player; host?: Host
           const r = game.roles[p.id] as Role | undefined
           return (
             <li key={p.id} className="flex min-h-12 items-center justify-between gap-2 border-b border-[#1d2650] text-lg font-bold">
-              <span>{p.name}{p.id === me.id ? ' (you)' : ''}{p.ejected ? ' · ejected' : ''}</span>
+              <span>{p.name}{p.id === me.id ? ' (you)' : ''}{p.left ? ' · left' : p.ejected ? ' · ejected' : ''}</span>
               {r && <span style={{ color: roleColor(r) }}>{ROLE_NAME[r]}</span>}
             </li>
           )

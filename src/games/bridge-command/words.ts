@@ -30,7 +30,7 @@ export const POWER_HELP: Record<Power, string> = {
   scan: 'The Captain picks a player who has not been scanned yet and privately sees if they are Crew or Mutineer. The Traitor shows as Mutineer.',
   peek: 'The Captain privately sees the top 3 directives of the draw pile, in order.',
   pick: 'The Captain picks any other player to be the next Captain. After that round, captaincy goes back to the player on the left of the Captain who used this.',
-  eject: 'The Captain ejects a player. They are out: no voting, can not be picked, skipped as Captain. If it was the Traitor, the Crew win. Otherwise their role stays secret.',
+  eject: "The Captain ejects a player. They are out: no voting, can't be picked, skipped as Captain. If it was the Traitor, the Crew win. Otherwise their role stays secret.",
 }
 
 export const WIN_TEXT: Record<WinReason, string> = {
@@ -38,6 +38,8 @@ export const WIN_TEXT: Record<WinReason, string> = {
   'traitor-ejected': 'The Traitor was ejected.',
   'mutiny-directives': '6 Mutiny directives were enacted.',
   'traitor-elected': 'The Traitor was elected First Officer after 3 Mutiny directives.',
+  'traitor-left': 'The Traitor left the ship. Nobody wins this one.',
+  'too-few': 'Too few players are left aboard to keep going. Nobody wins this one.',
 }
 
 // what each player knows at the start, by player count
