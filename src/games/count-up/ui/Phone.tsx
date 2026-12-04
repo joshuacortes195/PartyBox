@@ -281,8 +281,8 @@ function Table({ game, me, code, act, host }: { game: GameState; me: Player; cod
         </div>
         {host ? (
           <div className="mt-auto flex flex-col gap-2">
-            <button type="button" onClick={host.playAgain} className="min-h-[58px] rounded-full bg-[#9db8ff] text-xl font-extrabold text-[#050816]">Play again</button>
-            <button type="button" onClick={host.toSetup} className="min-h-12 rounded-full border border-[#3b4a7a] text-lg font-bold">Back to setup</button>
+            {/* only one player is left, so the way on is setup, where new phones can join */}
+            <button type="button" onClick={host.toSetup} className="min-h-[58px] rounded-full bg-[#9db8ff] text-xl font-extrabold text-[#050816]">Back to setup</button>
           </div>
         ) : (
           <p className="mt-auto text-center text-[#b9c4e8]">Waiting for the host to start again.</p>

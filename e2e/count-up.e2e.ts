@@ -174,6 +174,8 @@ test('three phones hold private hands, clear a level, a mistake deals the same l
   await ana.getByRole('button', { name: 'Yes, remove Ben' }).click()
   await expect(ana.getByRole('heading', { name: 'Not enough players to keep going' })).toBeVisible()
   await expect(ana.getByRole('button', { name: 'Back to setup' })).toBeVisible()
-  await ana.getByRole('button', { name: 'Play again' }).click()
-  await expect(ana.getByRole('button', { name: "I'm focused" })).toBeVisible()
+  // one player can't start a new game, so the host goes back to setup where new phones can join
+  await expect(ana.getByRole('button', { name: 'Play again' })).toHaveCount(0)
+  await ana.getByRole('button', { name: 'Back to setup' }).click()
+  await expect(ana.getByRole('heading', { name: 'Count Up' })).toBeVisible()
 })
