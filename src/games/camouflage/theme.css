@@ -39,11 +39,16 @@
   transition: transform .08s ease, box-shadow .08s ease;
 }
 .cm-btn:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 2px 0 #12301f }
-.cm-btn:disabled { background: #c3e2bd; color: #12301f; box-shadow: 0 3px 0 #5fa35a; border-color: #5fa35a; cursor: not-allowed }
+/* disabled buttons: full strength dark text on pale green with a dashed border, so they read clearly but look off */
+.cm-root button:disabled { opacity: 1 }
+.cm-btn:disabled { background: #c3e2bd; color: #12301f; box-shadow: none; border-color: #2f6b3a; border-style: dashed; cursor: not-allowed }
 
 /* deep green main button and white second button */
 .cm-go { background: #0f5132; color: #fff }
 .cm-light { background: #fff; color: #12301f }
+
+/* the bar docked to the bottom with the button you need right now */
+.cm-dock { background: #e6f4e2; border-top: 4px solid #12301f; box-shadow: 0 -6px 0 rgba(18, 48, 31, .08) }
 
 /* holding the peek button must not select text or pop the long press menu */
 .cm-hold { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none }
