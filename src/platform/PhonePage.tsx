@@ -6,6 +6,7 @@ import { prettyCode } from '../lib/storage'
 import { useBundle } from './bundles'
 import { usePhoneRoom } from './room'
 import NameForm from './NameForm'
+import { shielded } from './tapShield'
 
 export default function PhonePage() {
   const { code = '' } = useParams()
@@ -41,7 +42,7 @@ export default function PhonePage() {
     <>
       {/* shows when the host stops answering, it clears itself when they're back */}
       {lost && <div role="status" className="anim-rise fixed inset-x-0 top-0 z-50 bg-pink px-4 py-2.5 text-center font-bold text-night">Lost the host. Is their phone still on this game? Reconnecting<span className="anim-dots">...</span></div>}
-      <Screen me={me} code={code} snap={view} act={act} />
+      <Screen me={me} code={code} snap={view} act={shielded(bundle.module.tapShield, act)} />
     </>
   )
 }

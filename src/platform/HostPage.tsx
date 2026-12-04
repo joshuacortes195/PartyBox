@@ -7,6 +7,7 @@ import { useBundle } from './bundles'
 import { hostKey, myPlayerId, useHostRoom } from './room'
 import type { GameBundle } from './types'
 import NameForm from './NameForm'
+import { shielded } from './tapShield'
 
 // a dark screen while a game's code loads
 export const Loading = () => <div className="min-h-[100dvh] bg-night" />
@@ -34,5 +35,5 @@ function HostRoom({ bundle }: { bundle: GameBundle }) {
 
   // the host sees the same screen as everyone, plus the host tools
   const host = { canUndo: room.canUndo, undo: room.undo, skip: room.skip, remove: room.remove, playAgain: room.playAgain, toSetup: room.toSetup }
-  return <Screen me={me} code={code} snap={{ code, lobby: room.lobby, game: room.view }} act={room.act} host={host} />
+  return <Screen me={me} code={code} snap={{ code, lobby: room.lobby, game: room.view }} act={shielded(mod.tapShield, room.act)} host={host} />
 }

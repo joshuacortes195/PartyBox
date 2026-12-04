@@ -16,5 +16,7 @@ export const secretNames: GameModule<GameState, Action, Omit<GameConfig, 'seed'>
   reveal,
   // undo would let the host rewind past the hidden key
   undo: false,
+  // a double tap can't land on the next screen's button
+  tapShield: true,
   hostSkip,
 }

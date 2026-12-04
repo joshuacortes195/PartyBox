@@ -22,6 +22,8 @@ export interface GameModule<S = any, A = any, C = any> {
   reveal?: (pub: S, mine: unknown, me: string) => S
   // whether the host gets an undo button (off for games where undo would leak secrets)
   undo?: boolean
+  // ignore taps for a moment after each move, so a double tap can't hit the next screen's button
+  tapShield?: boolean
   // host fixes for a stuck turn or a player who left
   hostSkip?: (state: S) => S
   hostRemove?: (state: S, playerId: string) => S
