@@ -13,6 +13,9 @@ const Section = ({ id, step, title, children }: { id: string; step: string; titl
   </section>
 )
 
+// spacing for every table cell so the words don't run together
+const CELL = 'px-1.5 py-1.5 first:pl-0'
+
 const P = ({ children }: { children: React.ReactNode }) => <p className="m-0 text-[17px] leading-relaxed">{children}</p>
 
 export default function RulesContent() {
@@ -29,9 +32,9 @@ export default function RulesContent() {
 
       <Section id="roles" step="2 · ROLES" title="Who is on which side">
         <table className="w-full border-collapse text-left text-[15px]">
-          <thead><tr className="text-[#9aa6d6]"><th className="py-1">Players</th><th>Crew</th><th>Mutineers</th><th>Traitor</th></tr></thead>
+          <thead><tr className="text-[#9aa6d6]"><th className={CELL}>Players</th><th className={CELL}>Crew</th><th className={CELL}>Mutineers</th><th className={CELL}>Traitor</th></tr></thead>
           <tbody>
-            {counts.map((n) => <tr key={n} className="border-t border-[#1d2650]"><td className="py-1.5 font-bold">{n}</td><td>{ROLE_COUNTS[n].crew}</td><td>{ROLE_COUNTS[n].mutineers}</td><td>1</td></tr>)}
+            {counts.map((n) => <tr key={n} className="border-t border-[#1d2650]"><td className={`${CELL} font-bold`}>{n}</td><td className={CELL}>{ROLE_COUNTS[n].crew}</td><td className={CELL}>{ROLE_COUNTS[n].mutineers}</td><td className={CELL}>1</td></tr>)}
           </tbody>
         </table>
         <P>5 or 6 players: the Mutineer and the Traitor know each other. 7 to 10 players: the Mutineers know every Mutineer and the Traitor, but the Traitor doesn't know who the Mutineers are. The Crew never know anyone. Everyone looks at their role in private, then taps I'm ready.</P>
@@ -51,11 +54,23 @@ export default function RulesContent() {
 
       <Section id="powers" step="5 · POWERS" title="What Mutiny directives unlock">
         <P>When a government enacts a Mutiny directive, the Captain may get a power. It depends on the number of players and which Mutiny slot was filled. A directive enacted after 3 failed votes gives no power.</P>
-        <table className="w-full border-collapse text-left text-[14px]">
-          <thead><tr className="text-[#9aa6d6]"><th className="py-1">Players</th>{[1, 2, 3, 4, 5].map((i) => <th key={i}>{i}</th>)}</tr></thead>
+        {/* one row per mutiny directive and one column per group size, so it fits a narrow phone */}
+        <table className="w-full table-fixed border-collapse text-left text-[15px]">
+          <thead>
+            <tr className="align-bottom text-[#9aa6d6]">
+              <th className={CELL}>Mutiny directive</th>
+              {tracks.map(([label]) => <th key={label} className={CELL}>{label}</th>)}
+            </tr>
+          </thead>
           <tbody>
-            {tracks.map(([label, n]) => (
-              <tr key={label} className="border-t border-[#1d2650]"><td className="py-1.5 font-bold">{label}</td>{powerTrack(n).map((p, i) => <td key={i}>{p ? POWER_SHORT[p] : '-'}</td>)}</tr>
+            {[0, 1, 2, 3, 4].map((i) => (
+              <tr key={i} className="border-t border-[#1d2650] align-top">
+                <td className={`${CELL} font-bold`}>{i + 1}</td>
+                {tracks.map(([label, n]) => {
+                  const p = powerTrack(n)[i]
+                  return <td key={label} className={CELL}>{p ? POWER_SHORT[p] : 'No power'}</td>
+                })}
+              </tr>
             ))}
           </tbody>
         </table>
@@ -70,6 +85,12 @@ export default function RulesContent() {
         <P><b className="text-[#7fe3ff]">Crew win</b> with 5 Crew directives, or by ejecting the Traitor.</P>
         <P><b className="text-[#ff8a5c]">Mutineers win</b> with 6 Mutiny directives, or when the Traitor is elected First Officer after 3 or more Mutiny directives are in.</P>
         <P>When the game ends, every role is shown to everyone.</P>
+      </Section>
+
+      <Section id="left" step="8 · IF SOMEONE LEAVES" title="A player who left">
+        <P>If a player leaves for good, the host can take them out from the menu with Remove a player who left. They are out like an ejected player: no voting, can't be picked, skipped as Captain. Their role stays secret.</P>
+        <P>If they were the Captain while picking a First Officer or during the vote, the next player becomes Captain and any open vote is called off. If they were the one nominated, the Captain picks again. If a vote was open, it stops waiting for them. If they were the Captain or First Officer while the directives were in play, those directives are scrapped and the next player becomes Captain. If they were the Captain with a power to use, the power is lost. The failed votes don't change in any of these.</P>
+        <P>If the player who left was the Traitor, or fewer than 3 players are left aboard after someone leaves or gets ejected, the game ends right there with no winner and every role is shown.</P>
       </Section>
     </div>
   )

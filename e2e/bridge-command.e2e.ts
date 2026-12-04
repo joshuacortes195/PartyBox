@@ -1,4 +1,4 @@
-// plays the first round of bridge command through the ui: five phones, secret roles, a vote and a full enact
+// plays bridge command through the ui: five phones, secret roles, a vote, a full enact, play again and removing a player who left
 
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
@@ -6,13 +6,19 @@ import type { Page } from '@playwright/test'
 // reads the host's saved data straight from the host tab
 const hostData = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('pb:bc:host')!))
 
+// taps a button that makes a move, then waits like a person would before the next tap on that phone
+const tap = async (page: Page, name: string | RegExp) => {
+  await page.getByRole('button', { name, exact: typeof name === 'string' }).first().click()
+  await page.waitForTimeout(450)
+}
+
 // closes the news pop up on a phone
 const gotIt = async (page: Page) => {
   await page.getByRole('button', { name: 'Got it' }).click()
   await expect(page.getByRole('dialog', { name: 'What just happened' })).toHaveCount(0)
 }
 
-test('five players get secret roles, vote in a command team and enact a directive', async ({ context }) => {
+test('five players get secret roles, enact a directive, play again and lose a player who left', async ({ context }) => {
   // the host takes the first seat on their own phone
   const ana = await context.newPage()
   await ana.setViewportSize({ width: 390, height: 844 })
@@ -72,21 +78,21 @@ test('five players get secret roles, vote in a command team and enact a directiv
   }
 
   // the game waits until all five are ready
-  for (const p of [ben, cam, dee, eve]) await p.getByRole('button', { name: "I'm ready" }).click()
+  for (const p of [ben, cam, dee, eve]) await tap(p, "I'm ready")
   await expect(ana.getByText('4 of 5 players ready')).toBeVisible()
-  await ana.getByRole('button', { name: "I'm ready" }).click()
+  await tap(ana, "I'm ready")
 
   // ana is captain and nominates ben, the others wait
   await expect(ben.getByText(/Ana \(Captain\) is picking a First Officer/)).toBeVisible()
   await expect(ana.getByRole('button', { name: /^Ana/ })).toBeDisabled()
   await ana.getByRole('button', { name: /^Ben/ }).click()
-  await ana.getByRole('button', { name: 'Put Ben up for the vote' }).click()
+  await tap(ana, 'Put Ben up for the vote')
 
   // votes stay hidden until the last one is in
-  for (const p of [ana, ben, cam, dee]) await p.getByRole('button', { name: 'Yes', exact: true }).click()
+  for (const p of [ana, ben, cam, dee]) await tap(p, 'Yes')
   await expect(eve.getByText('4 of 5 voted')).toBeVisible()
   await expect(eve.getByText('Vote passed')).toHaveCount(0)
-  await eve.getByRole('button', { name: 'No', exact: true }).click()
+  await tap(eve, 'No')
   for (const p of everyone) {
     await expect(p.getByText('Vote passed')).toBeVisible()
     await gotIt(p)
@@ -98,7 +104,7 @@ test('five players get secret roles, vote in a command team and enact a directiv
   await expect(ana.getByRole('button', { name: /directive/ })).toHaveCount(3)
   for (const p of phones) await expect(p.getByText(/Mutiny directive|Crew directive/)).toHaveCount(0)
   await ana.getByRole('button', { name: /Mutiny directive/ }).first().click()
-  await ana.getByRole('button', { name: 'Scrap it and pass 2 to Ben' }).click()
+  await tap(ana, 'Scrap it and pass 2 to Ben')
 
   // ben privately sees 2 and enacts the crew one
   await expect(dee.getByText(/Ben \(First Officer\) is picking a directive to enact/)).toBeVisible()
@@ -106,7 +112,7 @@ test('five players get secret roles, vote in a command team and enact a directiv
   await expect(ben.getByRole('button', { name: /directive/ })).toHaveCount(2)
   await expect(ana.getByRole('button', { name: /Crew directive/ })).toHaveCount(0)
   await ben.getByRole('button', { name: /Crew directive/ }).click()
-  await ben.getByRole('button', { name: 'Enact it' }).click()
+  await tap(ben, 'Enact it')
 
   // everyone hears about it, the crew track moves and ben is the next captain
   for (const p of everyone) {
@@ -118,4 +124,36 @@ test('five players get secret roles, vote in a command team and enact a directiv
   const g = (await hostData(ana)).game
   expect(g.crew).toBe(1)
   expect(g.draw.length + g.discard.length + g.crew + g.mutiny).toBe(17)
+
+  // play again: the new game's news shows from its very first vote
+  await ana.getByRole('button', { name: 'Menu and host tools' }).click()
+  await ana.getByRole('button', { name: 'Play again' }).click()
+  await ana.getByRole('button', { name: 'Yes, deal new roles' }).click()
+  for (const p of everyone) await tap(p, "I'm ready")
+  const byName: Record<string, Page> = { Ana: ana, Ben: ben, Cam: cam, Dee: dee, Eve: eve }
+  const fresh = (await hostData(ana)).game
+  const nameOf = (id: string) => fresh.players.find((p: { id: string }) => p.id === id).name as string
+  const captain = nameOf(fresh.captainId)
+  const officer = Object.keys(byName).find((n) => n !== captain)!
+  await byName[captain].getByRole('button', { name: new RegExp(`^${officer}`) }).click()
+  await tap(byName[captain], `Put ${officer} up for the vote`)
+  for (const p of everyone) await tap(p, 'Yes')
+  for (const p of everyone) {
+    await expect(p.getByText('Vote passed')).toBeVisible()
+    await gotIt(p)
+  }
+
+  // the host takes out a player who left, everyone else hears about it
+  const officerId = fresh.players.find((p: { name: string }) => p.name === officer).id
+  const leaver = fresh.players.find((p: { id: string; name: string }) => p.id !== fresh.captainId && p.id !== officerId && p.name !== 'Ana' && fresh.roles[p.id] !== 'traitor').name as string
+  await ana.getByRole('button', { name: 'Menu and host tools' }).click()
+  await ana.getByRole('button', { name: 'Remove a player who left' }).click()
+  await ana.getByRole('dialog').getByRole('button', { name: new RegExp(`^${leaver}`) }).click()
+  await ana.getByRole('button', { name: `Yes, remove ${leaver}` }).click()
+  for (const p of everyone.filter((x) => x !== byName[leaver])) {
+    await expect(p.getByText(`${leaver} left and is out of the game. Their role stays secret.`)).toBeVisible()
+    await gotIt(p)
+  }
+  await expect(byName[leaver].getByText(/The host took you out of the game/).first()).toBeVisible()
+  expect((await hostData(ana)).game.players.find((p: { name: string }) => p.name === leaver).left).toBe(true)
 })

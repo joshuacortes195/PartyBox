@@ -1,7 +1,7 @@
 // unit tests for every bridge command rule
 
 import { describe, expect, it } from 'vitest'
-import { createGame, hide, ineligibleReason, nextLiving, powerTrack, reduce, reveal, startingKnowledge } from './engine'
+import { createGame, hide, hostRemove, ineligibleReason, living, nextLiving, powerTrack, reduce, reveal, startingKnowledge } from './engine'
 import type { Action, Card, GameState, Role } from './engine'
 
 // a game with n players p0..pn-1, past the role screen, p0 as the first captain
@@ -571,5 +571,191 @@ describe('bad moves', () => {
     expect(act(s, 'p0', { type: 'eject', target: 'p1' })).toBe(s)
     expect(reduce(s, null as unknown as Action, 'p0')).toBe(s)
     expect(act(s, 'p0', { type: 'bogus' } as unknown as Action)).toBe(s)
+  })
+})
+
+describe('a player who left', () => {
+  // the newest bit of news
+  const lastEvent = (s: GameState) => s.events.at(-1)!
+
+  it('takes them out like an ejected player but keeps their role secret', () => {
+    let s = withRoles(game(6), 1)
+    s = hostRemove(s, 'p3')
+    const p3 = s.players.find((p) => p.id === 'p3')!
+    expect(p3.ejected).toBe(true)
+    expect(p3.left).toBe(true)
+    expect(ineligibleReason(s, 'p3')).toBe('Left the game')
+    expect(act(s, 'p0', { type: 'nominate', target: 'p3' })).toBe(s)
+    expect(hide(s).pub.roles).toEqual({})
+    expect(lastEvent(s)).toMatchObject({ k: 'left', target: 'p3', note: 'none' })
+    // they can't vote and get skipped as captain
+    s = act(s, 'p0', { type: 'nominate', target: 'p4' })
+    expect(act(s, 'p3', { type: 'vote', yes: true })).toBe(s)
+    s = voteAll(s, false)
+    expect(s.captainId).toBe('p1')
+    s = reject(s, 'p4')
+    expect(s.captainId).toBe('p2')
+    s = reject(s, 'p5')
+    expect(s.captainId).toBe('p4')
+  })
+
+  it('ignores players already out, strangers and finished games', () => {
+    const s = withRoles(game(6), 1)
+    expect(hostRemove(s, 'nobody')).toBe(s)
+    const once = hostRemove(s, 'p3')
+    expect(hostRemove(once, 'p3')).toBe(once)
+    const over = { ...s, phase: 'over' as const }
+    expect(hostRemove(over, 'p3')).toBe(over)
+  })
+
+  it('on the role screen the game stops waiting for them, and a new first captain is found', () => {
+    let s = createGame({ players: Array.from({ length: 6 }, (_, i) => ({ id: `p${i}`, name: `P${i}` })), seed: 3 })
+    s = withRoles({ ...s, captainId: 'p2' }, 1)
+    for (const id of ['p0', 'p1', 'p3', 'p4', 'p5']) s = act(s, id, { type: 'ready' })
+    expect(s.phase).toBe('reveal')
+    s = hostRemove(s, 'p2')
+    expect(s.phase).toBe('nominate')
+    expect(s.captainId).toBe('p3')
+  })
+
+  it('a captain who leaves while nominating passes captaincy on, tracker unchanged', () => {
+    let s = reject(withRoles(game(6), 1), 'p2')
+    expect(s.captainId).toBe('p1')
+    s = { ...s, captainId: 'p0' }
+    s = hostRemove(s, 'p0')
+    expect(s.phase).toBe('nominate')
+    expect(s.captainId).toBe('p1')
+    expect(s.failed).toBe(1)
+    expect(lastEvent(s)).toMatchObject({ k: 'left', note: 'captain' })
+  })
+
+  it('a picked captain who leaves sends captaincy back to the left of the picker', () => {
+    let s = pass(tracks(withRoles(game(7), 2), 0, 2), 'p3', 'mutiny')
+    s = act(s, 'p0', { type: 'pick', target: 'p4' })
+    s = hostRemove(s, 'p4')
+    expect(s.captainId).toBe('p1')
+  })
+
+  it('during a vote it stops waiting for them and counts when everyone else is in', () => {
+    let s = act(withRoles(game(6), 1), 'p0', { type: 'nominate', target: 'p2' })
+    for (const id of ['p0', 'p1', 'p2', 'p4']) s = act(s, id, { type: 'vote', yes: true })
+    s = act(s, 'p3', { type: 'vote', yes: false })
+    expect(s.phase).toBe('vote')
+    // p3 voted already, their vote is dropped and p5 still has to vote
+    s = hostRemove(s, 'p3')
+    expect(s.phase).toBe('vote')
+    expect(s.voted).not.toContain('p3')
+    s = hostRemove(s, 'p5')
+    // everyone left aboard has voted, so it counts right away
+    expect(s.phase).toBe('discard')
+    const ev = s.events.find((e) => e.k === 'vote')!
+    expect(ev.k === 'vote' && Object.keys(ev.votes).sort()).toEqual(['p0', 'p1', 'p2', 'p4'])
+  })
+
+  it('a captain who leaves mid vote calls the vote off and passes captaincy on', () => {
+    let s = act(withRoles(game(6), 1), 'p0', { type: 'nominate', target: 'p2' })
+    s = act(s, 'p3', { type: 'vote', yes: true })
+    s = hostRemove(s, 'p0')
+    expect(s.phase).toBe('nominate')
+    expect(s.captainId).toBe('p1')
+    expect(s.officerId).toBe(null)
+    expect(s.voted).toEqual([])
+    expect(s.failed).toBe(0)
+    expect(lastEvent(s)).toMatchObject({ k: 'left', note: 'captain' })
+  })
+
+  it('a nominee who leaves mid vote lets the same captain pick again', () => {
+    let s = act(withRoles(game(6), 1), 'p0', { type: 'nominate', target: 'p2' })
+    s = act(s, 'p3', { type: 'vote', yes: true })
+    s = hostRemove(s, 'p2')
+    expect(s.phase).toBe('nominate')
+    expect(s.captainId).toBe('p0')
+    expect(s.officerId).toBe(null)
+    expect(s.voted).toEqual([])
+    expect(lastEvent(s)).toMatchObject({ k: 'left', note: 'nominee' })
+  })
+
+  it('a captain or first officer who leaves with directives in play scraps them and moves on', () => {
+    for (const [phase, who] of [['discard', 'p0'], ['discard', 'p2'], ['enact', 'p0'], ['enact', 'p2'], ['veto', 'p0'], ['veto', 'p2']] as const) {
+      let s = tracks(withRoles(game(6), 1), 0, phase === 'veto' ? 5 : 0)
+      s = elect(s, 'p2')
+      if (phase !== 'discard') s = act(s, 'p0', { type: 'discard', index: 0 })
+      if (phase === 'veto') s = act(s, 'p2', { type: 'veto' })
+      expect(s.phase).toBe(phase)
+      const before = { crew: s.crew, mutiny: s.mutiny, failed: s.failed }
+      s = hostRemove(s, who)
+      expect(s.phase, `${phase} ${who}`).toBe('nominate')
+      expect(s.hand).toEqual([])
+      expect(s.crew).toBe(before.crew)
+      expect(s.mutiny).toBe(before.mutiny)
+      expect(s.failed).toBe(before.failed)
+      expect(s.captainId).toBe('p1')
+      expect(total(s)).toBe(17)
+      expect(lastEvent(s)).toMatchObject({ k: 'left', note: 'round' })
+    }
+  })
+
+  it('someone else leaving while directives are in play changes nothing else', () => {
+    let s = elect(withRoles(game(6), 1), 'p2')
+    s = hostRemove(s, 'p4')
+    expect(s.phase).toBe('discard')
+    expect(s.hand.length).toBe(3)
+  })
+
+  it('a captain who leaves before using a power loses it', () => {
+    let s = pass(tracks(withRoles(game(6), 1), 0, 3), 'p3', 'mutiny')
+    expect(s.power).toBe('eject')
+    s = hostRemove(s, 'p0')
+    expect(s.phase).toBe('nominate')
+    expect(s.power).toBe(null)
+    expect(s.captainId).toBe('p1')
+    expect(lastEvent(s)).toMatchObject({ k: 'left', note: 'power' })
+  })
+
+  it('the traitor leaving ends the game with no winner and shows every role', () => {
+    let s = act(withRoles(game(6), 1), 'p0', { type: 'nominate', target: 'p2' })
+    s = hostRemove(s, 'p1')
+    expect(s.phase).toBe('over')
+    expect(s.winner).toBe(null)
+    expect(s.winReason).toBe('traitor-left')
+    expect(hide(s).pub.roles.p1).toBe('traitor')
+    expect(act(s, 'p0', { type: 'vote', yes: true })).toBe(s)
+  })
+
+  it('ends with no winner when fewer than 3 are left aboard', () => {
+    let s = withRoles(game(5), 1)
+    s = hostRemove(s, 'p3')
+    s = hostRemove(s, 'p4')
+    expect(s.phase).toBe('nominate')
+    expect(living(s).length).toBe(3)
+    s = hostRemove(s, 'p2')
+    expect(s.phase).toBe('over')
+    expect(s.winner).toBe(null)
+    expect(s.winReason).toBe('too-few')
+    expect(Object.keys(hide(s).pub.roles).length).toBe(5)
+  })
+})
+
+describe('too few aboard', () => {
+  it('an eject that leaves only 2 aboard after someone left ends with no winner', () => {
+    let s = pass(tracks(withRoles(game(5), 1), 0, 3), 'p3', 'mutiny')
+    expect(s.power).toBe('eject')
+    s = hostRemove(s, 'p4')
+    s = hostRemove(s, 'p3')
+    expect(s.phase).toBe('power')
+    s = act(s, 'p0', { type: 'eject', target: 'p2' })
+    expect(s.phase).toBe('over')
+    expect(s.winner).toBe(null)
+    expect(s.winReason).toBe('too-few')
+  })
+})
+
+describe('a new game', () => {
+  it('carries the run tag it was made with so phones can tell games apart', () => {
+    const players = [1, 2, 3, 4, 5].map((i) => ({ id: `p${i}`, name: `P${i}` }))
+    expect(createGame({ players, seed: 1, run: 'a' }).run).toBe('a')
+    expect(createGame({ players, seed: 1, run: 'b' }).run).toBe('b')
+    // the tag is public, the seed isn't
+    expect(hide(createGame({ players, seed: 9, run: 'x' })).pub.run).toBe('x')
   })
 })

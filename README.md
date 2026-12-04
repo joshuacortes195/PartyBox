@@ -17,6 +17,8 @@ How a round works:
 
 Roles, hands, discards, the draw order, scan results and peeks only ever go to the phone that should see them, and every role is shown to everyone when the game ends.
 
+If a phone goes away for good, the host can use Remove a player who left in the menu. That player is out like an ejected one with their role still secret, and the game stops waiting on them. If they held the cards, the round's directives are scrapped and the next player is Captain. If it was the Traitor, or fewer than 3 are left aboard, the game ends with no winner and every role is shown.
+
 ## Camouflage
 
 A word bluffing game for 3 to 8 players. Every round has a topic card with 16 words and one secret word. Everyone gets the secret word on their phone except the Hider, who only gets the topic.
@@ -124,7 +126,7 @@ Rooms use Supabase Realtime broadcast and need no tables. The `vercel.json` rewr
 |---|---|
 | `npm run dev` | dev server |
 | `npm test` | engine and room unit tests plus a 600 game bot playtest |
-| `npm run e2e` | Playwright end to end tests: Master Master with a host and two phones (deal, private draw, penalty, undo), Bridge Command with five phones (secret roles, a vote, a private discard and enact), Count Up with three phones holding private hands through a level, then a mistake that deals the same level again, Frequency with two teams of two (private target, dragged needle, left or right call, reveal), Secret Names with four phones (squads, the private key, clues, guesses, a flag and the trap), and Camouflage with three phones (hold to peek, clues in order, hidden votes, the final guess). Run `npx playwright install chromium` once first |
+| `npm run e2e` | Playwright end to end tests: Master Master with a host and two phones (deal, private draw, penalty, undo), Bridge Command with five phones (secret roles, a vote, a private discard and enact, play again, removing a player who left), Count Up with three phones holding private hands through a level, then a mistake that deals the same level again, Frequency with two teams of two (private target, dragged needle, left or right call, reveal), Secret Names with four phones (squads, the private key, clues, guesses, a flag and the trap), and Camouflage with three phones (hold to peek, clues in order, hidden votes, the final guess). Run `npx playwright install chromium` once first |
 | `npm run typecheck` | TypeScript check |
 | `npm run lint` | oxlint |
 | `npm run build` | production build |
@@ -146,10 +148,11 @@ src/
     ui/                         phone, setup, rules, settings screens
   games/bridge-command/
     engine.ts                   pure rules engine with hide/reveal for roles, hands, votes, scans and peeks
-    engine.test.ts              unit tests for every rule (roles, term limits, chaos, veto, powers, secrets)
-    playtest.test.ts            bots play 600 full games across 5 to 10 players and check the invariants
+    engine.test.ts              unit tests for every rule (roles, term limits, chaos, veto, powers, secrets, players who leave)
+    playtest.test.ts            bots play 600 full games across 5 to 10 players, some with players leaving, and check the invariants
     module.ts                   plugs the engine into the platform
     words.ts                    every role, card and power name and the goal wording
+    news.ts                     which news pops up on each phone and how it reads
     theme.css                   the starship bridge look, scoped to the game
     index.ts                    the game's bundle
     ui/                         setup, phone screen and rules

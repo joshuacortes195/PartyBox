@@ -6,9 +6,12 @@ export type Card = 'crew' | 'mutiny'
 export type Power = 'scan' | 'peek' | 'pick' | 'eject'
 export type Phase = 'reveal' | 'nominate' | 'vote' | 'discard' | 'enact' | 'veto' | 'power' | 'over'
 export type Side = 'crew' | 'mutiny'
-export type WinReason = 'crew-directives' | 'traitor-ejected' | 'mutiny-directives' | 'traitor-elected'
+export type WinReason = 'crew-directives' | 'traitor-ejected' | 'mutiny-directives' | 'traitor-elected' | 'traitor-left' | 'too-few'
+// what else changed when the host took out a player who left
+export type LeftNote = 'none' | 'captain' | 'nominee' | 'round' | 'power'
 
-export interface Player { id: string; name: string; ejected: boolean }
+// left means the host took them out because their phone went away, they also count as ejected
+export interface Player { id: string; name: string; ejected: boolean; left?: boolean }
 
 // what a scan told the captain, the traitor shows up as a mutineer
 export interface Scan { by: string; target: string; team: 'crew' | 'mutineer' }
@@ -22,7 +25,8 @@ export type BcEvent =
   | { k: 'peek'; seq: number; by: string }
   | { k: 'pick'; seq: number; by: string; target: string }
   | { k: 'eject'; seq: number; by: string; target: string }
-  | { k: 'win'; seq: number; side: Side; reason: WinReason }
+  | { k: 'left'; seq: number; target: string; note: LeftNote }
+  | { k: 'win'; seq: number; side: Side | null; reason: WinReason }
 
 export interface GameState {
   players: Player[]
@@ -68,11 +72,14 @@ export interface GameState {
   events: BcEvent[]
   seq: number
   seed: number
+  // a new random tag every game, so phones can tell play again started a fresh one
+  run: string
 }
 
 export interface GameConfig {
   players: { id: string; name: string }[]
   seed: number
+  run?: string
 }
 
 export type Action =
@@ -158,6 +165,7 @@ export function nextLiving(s: GameState, fromId: string): string {
 export function ineligibleReason(s: GameState, id: string): string | null {
   const p = playerById(s, id)
   if (!p) return 'Not in the game'
+  if (p.left) return 'Left the game'
   if (p.ejected) return 'Ejected'
   if (id === s.captainId) return 'Captain'
   if (id === s.lastOfficerId) return 'Last First Officer'
@@ -185,7 +193,7 @@ export function handHolders(s: GameState): string[] {
 
 // ---------- starting a game ----------
 
-export function createGame({ players, seed }: GameConfig): GameState {
+export function createGame({ players, seed, run = '' }: GameConfig): GameState {
   const counts = ROLE_COUNTS[players.length] ?? ROLE_COUNTS[Math.min(MAX_PLAYERS, Math.max(MIN_PLAYERS, players.length))]
   // deals out the roles
   const bag: Role[] = [...Array(counts.crew).fill('crew'), ...Array(counts.mutineers).fill('mutineer'), 'traitor']
@@ -204,7 +212,7 @@ export function createGame({ players, seed }: GameConfig): GameState {
     votes: {}, voted: [], crew: 0, mutiny: 0, failed: 0,
     draw, discard: [], hand: [], drawCount: draw.length, discardCount: 0, handCount: 0,
     vetoRefused: false, power: null, powerTarget: null, scanned: [], scans: [],
-    winner: null, winReason: null, events: [], seq: 0, seed: s2,
+    winner: null, winReason: null, events: [], seq: 0, seed: s2, run,
   }
 }
 
@@ -237,8 +245,8 @@ function refill(n: GameState) {
   n.seed = seed
 }
 
-// ends the game for one side
-function win(n: GameState, side: Side, reason: WinReason) {
+// ends the game for one side, or for nobody when someone had to leave
+function win(n: GameState, side: Side | null, reason: WinReason) {
   n.winner = side
   n.winReason = reason
   n.phase = 'over'
@@ -279,6 +287,33 @@ function bumpFailed(n: GameState) {
   refill(n)
 }
 
+// every vote is in, shows them all and either seats the team or moves on
+function countVotes(n: GameState) {
+  const aboard = living(n)
+  // strict majority yes, a tie fails
+  const yes = Object.values(n.votes).filter(Boolean).length
+  const passed = yes * 2 > aboard.length
+  n.events.push({ k: 'vote', seq: n.seq, captainId: n.captainId, officerId: n.officerId!, votes: n.votes, passed })
+  n.votes = {}
+  if (!passed) {
+    bumpFailed(n)
+    if (n.phase !== 'over') nextRound(n)
+    return
+  }
+  // they take office and set the term limits
+  n.lastCaptainId = n.captainId
+  n.lastOfficerId = n.officerId
+  if (n.mutiny >= 3 && n.roles[n.officerId!] === 'traitor') {
+    win(n, 'mutiny', 'traitor-elected')
+    return
+  }
+  n.failed = 0
+  // captain draws 3 in private
+  refill(n)
+  n.hand = n.draw.splice(0, 3)
+  n.phase = 'discard'
+}
+
 // ---------- the reducer ----------
 
 export function reduce(s: GameState, a: Action, from: string): GameState {
@@ -293,7 +328,7 @@ export function reduce(s: GameState, a: Action, from: string): GameState {
       if (s.phase !== 'reveal' || s.ready.includes(from)) return s
       const n = clone(s)
       n.ready.push(from)
-      if (n.ready.length >= n.players.length) n.phase = 'nominate'
+      if (living(n).every((p) => n.ready.includes(p.id))) n.phase = 'nominate'
       return sync(n)
     }
 
@@ -312,30 +347,7 @@ export function reduce(s: GameState, a: Action, from: string): GameState {
       if (s.phase !== 'vote' || me.ejected || from in s.votes || typeof a.yes !== 'boolean') return s
       const n = clone(s)
       n.votes[from] = a.yes
-      const aboard = living(n)
-      if (Object.keys(n.votes).length < aboard.length) return sync(n)
-      // strict majority yes, a tie fails
-      const yes = Object.values(n.votes).filter(Boolean).length
-      const passed = yes * 2 > aboard.length
-      n.events.push({ k: 'vote', seq: n.seq, captainId: n.captainId, officerId: n.officerId!, votes: n.votes, passed })
-      n.votes = {}
-      if (!passed) {
-        bumpFailed(n)
-        if (n.phase !== 'over') nextRound(n)
-        return sync(n)
-      }
-      // they take office and set the term limits
-      n.lastCaptainId = n.captainId
-      n.lastOfficerId = n.officerId
-      if (n.mutiny >= 3 && n.roles[n.officerId!] === 'traitor') {
-        win(n, 'mutiny', 'traitor-elected')
-        return sync(n)
-      }
-      n.failed = 0
-      // captain draws 3 in private
-      refill(n)
-      n.hand = n.draw.splice(0, 3)
-      n.phase = 'discard'
+      if (Object.keys(n.votes).length >= living(n).length) countVotes(n)
       return sync(n)
     }
 
@@ -437,6 +449,8 @@ export function reduce(s: GameState, a: Action, from: string): GameState {
       playerById(n, a.target)!.ejected = true
       n.events.push({ k: 'eject', seq: n.seq, by: from, target: a.target })
       if (n.roles[a.target] === 'traitor') win(n, 'crew', 'traitor-ejected')
+      // after someone left, an eject can leave too few to play on
+      else if (living(n).length < 3) win(n, null, 'too-few')
       else nextRound(n)
       return sync(n)
     }
@@ -450,6 +464,82 @@ export function hostSkip(s: GameState): GameState {
   const n = clone(s)
   n.ready = n.players.map((p) => p.id)
   n.phase = 'nominate'
+  return sync(n)
+}
+
+// host fix for a player whose phone is gone for good: they're out like an ejected player, role still secret
+export function hostRemove(s: GameState, id: string): GameState {
+  const p = playerById(s, id)
+  if (s.phase === 'over' || !p || p.ejected) return s
+  const n = clone(s)
+  playerById(n, id)!.ejected = true
+  playerById(n, id)!.left = true
+  // a vote they already cast doesn't count anymore
+  delete n.votes[id]
+  const event: BcEvent & { k: 'left' } = { k: 'left', seq: n.seq, target: id, note: 'none' }
+  n.events.push(event)
+  // the traitor walking off ends it for everyone, nobody wins
+  if (n.roles[id] === 'traitor') {
+    win(n, null, 'traitor-left')
+    return sync(n)
+  }
+  // can't play a round with fewer than 3 aboard
+  if (living(n).length < 3) {
+    win(n, null, 'too-few')
+    return sync(n)
+  }
+  const wasCaptain = id === n.captainId
+  const wasOfficer = id === n.officerId
+  switch (n.phase) {
+    // stop waiting on their ready tap, and a new first captain if it was them
+    case 'reveal':
+      if (wasCaptain) n.captainId = nextLiving(n, id)
+      if (living(n).every((x) => n.ready.includes(x.id))) n.phase = 'nominate'
+      break
+    // captaincy passes on to the next player
+    case 'nominate':
+      if (wasCaptain) {
+        event.note = 'captain'
+        nextRound(n)
+      }
+      break
+    case 'vote':
+      if (wasCaptain) {
+        // no captain, so the vote is off and captaincy passes on
+        event.note = 'captain'
+        n.votes = {}
+        nextRound(n)
+      } else if (wasOfficer) {
+        // no nominee, the same captain picks again
+        event.note = 'nominee'
+        n.votes = {}
+        n.officerId = null
+        n.phase = 'nominate'
+      } else {
+        // count if everyone else is in
+        if (Object.keys(n.votes).length >= living(n).length) countVotes(n)
+      }
+      break
+    // a team member left with the cards, they're scrapped and the next captain is up
+    case 'discard':
+    case 'enact':
+    case 'veto':
+      if (wasCaptain || wasOfficer) {
+        event.note = 'round'
+        n.discard.push(...n.hand)
+        n.hand = []
+        refill(n)
+        nextRound(n)
+      }
+      break
+    // the captain left before using their power, it's lost
+    case 'power':
+      if (wasCaptain) {
+        event.note = 'power'
+        nextRound(n)
+      }
+      break
+  }
   return sync(n)
 }
 
