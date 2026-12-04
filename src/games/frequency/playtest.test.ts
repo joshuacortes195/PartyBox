@@ -2,7 +2,7 @@
 // and checks the game never breaks after every single action
 
 import { describe, expect, it } from 'vitest'
-import { COOP_DECK, createGame, hide, isCaller, isGuesser, reduce } from './engine'
+import { COOP_DECK, createGame, hide, hostRemove, isCaller, isGuesser, reduce, reveal, teamOf } from './engine'
 import type { Action, GameState, Team } from './engine'
 
 // tiny seeded random for the bots themselves
@@ -51,8 +51,10 @@ function check(prev: GameState, s: GameState, bonusCards: number) {
   expect(s.needle).toBeLessThanOrEqual(180)
   expect(s.target!).toBeGreaterThanOrEqual(0)
   expect(s.target!).toBeLessThanOrEqual(180)
-  // the tuner is always on the active team
-  expect(s.players.find((p) => p.id === s.tunerId)!.team).toBe(s.active)
+  // the tuner is always on the active team (a tuner who left on the reveal is just a name on the result)
+  const tuner = s.players.find((p) => p.id === s.tunerId)
+  if (tuner) expect(tuner.team).toBe(s.active)
+  else expect(s.phase === 'reveal' && s.gone.some((g) => g.id === s.tunerId)).toBe(true)
   if (s.mode === 'coop') {
     // every card played or still to come adds up to 7 plus the bonus cards
     expect(s.played + s.deckLeft).toBe(COOP_DECK + bonusCards)
@@ -71,7 +73,7 @@ function check(prev: GameState, s: GameState, bonusCards: number) {
 
 describe('bot playtest', () => {
   it('plays 600 full games across both modes and every table size without breaking', () => {
-    const ends = { teams: 0, coop: 0, catchUps: 0, suddenDeath: 0, bullseyes: 0 }
+    const ends = { teams: 0, coop: 0, catchUps: 0, suddenDeath: 0, bullseyes: 0, removals: 0, droppedRounds: 0, endedEarly: 0 }
     for (let seed = 1; seed <= 600; seed++) {
       const r = bot(seed)
       const coop = seed % 2 === 0
@@ -91,7 +93,42 @@ describe('bot playtest', () => {
 
       // play until it's over, with a hard cap so a stuck game fails loudly
       let steps = 0
+      // every fifth game loses a few phones along the way (never p0, the host)
+      const leavers = seed % 5 === 0
       while (s.phase !== 'over' && steps < 20000) {
+        if (leavers && r() < 0.02) {
+          const gone = s.players[1 + Math.floor(r() * (s.players.length - 1))]
+          const after = hostRemove(s, gone.id)
+          expect(after).not.toBe(s)
+          expect(after.players.some((p) => p.id === gone.id)).toBe(false)
+          expect(after.gone[after.gone.length - 1].name).toBe(gone.name)
+          ends.removals++
+          const live = !['reveal', 'over'].includes(s.phase)
+          // a tuner leaving mid turn drops the card, its target never reaches any phone
+          if (live && gone.id === s.tunerId) {
+            ends.droppedRounds++
+            const { pub, secrets } = hide(after)
+            for (const v of [pub, ...after.players.map((p) => reveal(pub, secrets[p.id]))]) {
+              if (after.phase === 'over') expect(v.target).toBe(null)
+              else expect(v.target === s.target && v.round === s.round).toBe(false)
+            }
+            expect(after.result).toBe(after.phase === 'over' ? null : s.result)
+          }
+          if (after.phase === 'over') {
+            // only ends when a team can't guess anymore, or co-op is down to one
+            ends.endedEarly++
+            if (after.mode === 'coop') expect(after.players.length).toBe(1)
+            else expect(Math.min(teamOf(after, 0).length, teamOf(after, 1).length)).toBeLessThan(2)
+            if (live) expect(after.target).toBe(null)
+          } else {
+            check(s, after, bonusCards)
+            // a guesser leaving never moves the needle
+            if (gone.id !== s.tunerId) expect(after.needle).toBe(s.needle)
+          }
+          s = after
+          steps++
+          continue
+        }
         const [a, from, mustWork] = nextMove(s, r, clock)
         const next = reduce(s, a, from)
         if (mustWork) expect(next, `seed ${seed} step ${steps} ${JSON.stringify(a)} was refused`).not.toBe(s)
@@ -107,7 +144,14 @@ describe('bot playtest', () => {
       }
 
       expect(s.phase, `seed ${seed} never finished`).toBe('over')
-      if (coop) {
+      if (s.ended) {
+        // ended early by a removal: teams have a winner, co-op keeps the total so far
+        if (coop) expect(s.winner).toBe(null)
+        else expect(s.winner).not.toBe(null)
+        expect(s.played + s.deckLeft).toBeLessThanOrEqual(COOP_DECK + bonusCards)
+        if (coop) ends.coop++
+        else ends.teams++
+      } else if (coop) {
         // co-op ends with the deck empty and a total
         expect(s.deckLeft).toBe(0)
         expect(s.played).toBe(COOP_DECK + bonusCards)
@@ -129,5 +173,8 @@ describe('bot playtest', () => {
     expect(ends.catchUps).toBeGreaterThan(0)
     expect(ends.suddenDeath).toBeGreaterThan(0)
     expect(ends.bullseyes).toBeGreaterThan(0)
+    expect(ends.removals).toBeGreaterThan(0)
+    expect(ends.droppedRounds).toBeGreaterThan(0)
+    expect(ends.endedEarly).toBeGreaterThan(0)
   }, 120_000)
 })
