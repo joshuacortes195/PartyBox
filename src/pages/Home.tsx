@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { GAMES } from '../games/registry'
+import GameThumb from './GameThumb'
 
 // the join box, also used on its own at /play
 export function JoinForm({ autoFocus = false }: { autoFocus?: boolean }) {
@@ -50,11 +51,8 @@ export default function Home() {
           <div className="grid grid-cols-[repeat(auto-fill,minmax(320px,1fr))] gap-5">
             {GAMES.map((g) => (
               <article key={g.id} className="group flex flex-col overflow-hidden rounded-3xl bg-night-3">
-                <div className="relative flex h-[180px] items-center justify-center bg-[#2a1f4a]" aria-hidden="true">
-                  <div className="h-[130px] w-[92px] translate-x-6 -rotate-12 rounded-xl bg-sun shadow-[0_12px_24px_rgba(0,0,0,.4)] transition-transform duration-300 group-hover:translate-x-10 group-hover:-rotate-[18deg]" />
-                  <div className="z-10 h-[130px] w-[92px] rounded-xl bg-teal shadow-[0_12px_24px_rgba(0,0,0,.4)] transition-transform duration-300 group-hover:-translate-y-3" />
-                  <div className="h-[130px] w-[92px] -translate-x-6 rotate-12 rounded-xl bg-pink shadow-[0_12px_24px_rgba(0,0,0,.4)] transition-transform duration-300 group-hover:-translate-x-10 group-hover:rotate-[18deg]" />
-                </div>
+                {/* each game's own picture */}
+                <GameThumb id={g.id} />
                 <div className="flex flex-col gap-3 p-6">
                   <h3 className="m-0 font-display text-3xl font-extrabold">{g.name}</h3>
                   <p className="m-0 leading-normal text-fog">{g.tagline}</p>
