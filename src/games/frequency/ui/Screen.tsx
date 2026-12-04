@@ -77,13 +77,14 @@ export default function Screen({ me, code, snap, act, host }: ScreenProps<GameSt
     )
   }
 
-  // someone who joined after the game started
+  // someone who joined after the game started, or who the host took out
   if (!player) {
+    const removed = game.gone?.some((g) => g.id === me)
     return (
       <Frame>
         <span className="fq-display text-[32px] leading-none">{GAME_NAME}</span>
-        <h1 className="fq-display m-0 text-[44px] leading-none text-[#ffb547]">Game in progress</h1>
-        <p className="m-0 text-[17px]">A game is already going in room {prettyCode(code)}. You'll get a seat when the host goes back to setup.</p>
+        <h1 className="fq-display m-0 text-[44px] leading-none text-[#ffb547]">{removed ? 'You left the game' : 'Game in progress'}</h1>
+        <p className="m-0 text-[17px]">{removed ? 'The host took you out of this game because your phone dropped out.' : `A game is already going in room ${prettyCode(code)}.`} You'll get a seat when the host goes back to setup.</p>
         <Waiting>Waiting for this game to finish</Waiting>
         {host && <button type="button" onClick={host.toSetup} className={DANGER}>End this game</button>}
       </Frame>
@@ -97,10 +98,21 @@ function Table({ game, me, code, act, host }: { game: GameState; me: Player; cod
   const [rules, setRules] = useState(false)
   const [menu, setMenu] = useState(false)
   const [ending, setEnding] = useState<null | 'again' | 'setup'>(null)
+  // host picking a player who left, then confirming
+  const [removeOpen, setRemoveOpen] = useState(false)
+  const [removing, setRemoving] = useState<string | null>(null)
+
+  // closes the menu and forgets any half done choice
+  const closeMenu = () => {
+    setMenu(false)
+    setEnding(null)
+    setRemoveOpen(false)
+    setRemoving(null)
+  }
 
   // the menu, with host tools on the host's phone
   const menuSheet = menu && (
-    <Sheet title={host ? 'Host tools' : 'Menu'} onClose={() => { setMenu(false); setEnding(null) }}>
+    <Sheet title={host ? 'Host tools' : 'Menu'} onClose={closeMenu}>
       <div className="fq-face p-3 text-center">
         <div className="text-xs font-extrabold tracking-[0.14em] text-[#c9b394]">ROOM CODE</div>
         <div className="fq-display text-[44px] leading-none tracking-[0.06em] text-[#ffb547]">{prettyCode(code)}</div>
@@ -113,8 +125,23 @@ function Table({ game, me, code, act, host }: { game: GameState; me: Player; cod
               {game.phase === 'peek' ? 'Skip the clue, it was said out loud' : game.phase === 'guess' ? 'Lock the needle where it is' : game.phase === 'call' ? 'Skip the left or right call' : 'Go to the next card'}
             </button>
           )}
+          {/* takes out a player whose phone died, so nobody waits on them */}
+          {game.phase !== 'over' && (removeOpen ? (
+            <div className="flex flex-col gap-2 rounded-xl border-2 border-[#6b4a2f] p-3">
+              <span className="text-lg font-extrabold">Who left?</span>
+              <span className="text-[15px] text-[#d8c4a6]">They leave their team and the Tuner turns. If they were the Tuner, this card is dropped and their team goes again with the next Tuner.</span>
+              <RemovePicker game={game} me={me.id} selected={removing} onSelect={(id) => { shieldTaps(); setRemoving(id) }} />
+              {/* confirm stays in sight at the bottom of the sheet with a full table */}
+              <div className="sticky -bottom-7 flex flex-col gap-2 bg-[#2c1b10] pb-7 pt-2">
+                {removing && <button type="button" onClick={() => { host.remove(removing); closeMenu() }} className={DANGER}>Yes, remove {nameOf(game, removing)}</button>}
+                <button type="button" onClick={() => { setRemoveOpen(false); setRemoving(null) }} className={SECONDARY}>Cancel</button>
+              </div>
+            </div>
+          ) : (
+            <button type="button" onClick={() => { shieldTaps(); setRemoveOpen(true) }} className={SECONDARY}>Remove a player who left</button>
+          ))}
           {ending === 'again' ? (
-            <button type="button" onClick={() => { host.playAgain(); setMenu(false); setEnding(null) }} className={PRIMARY}>Yes, start over</button>
+            <button type="button" onClick={() => { host.playAgain(); closeMenu() }} className={PRIMARY}>Yes, start over</button>
           ) : (
             <button type="button" onClick={() => { shieldTaps(); setEnding('again') }} className={SECONDARY}>Play again</button>
           )}
@@ -141,6 +168,7 @@ function Table({ game, me, code, act, host }: { game: GameState; me: Player; cod
         </div>
       </header>
 
+      <LeftNotice game={game} />
       <Scores game={game} me={me} />
       {game.phase === 'over' ? <GameOver game={game} me={me} host={host} /> : <Turn key={`${game.round}-${game.phase}`} game={game} me={me} act={act} />}
 
@@ -150,6 +178,56 @@ function Table({ game, me, code, act, host }: { game: GameState; me: Player; cod
       </RulesDrawer>
     </Frame>
   )
+}
+
+// everyone at the table, the host can't pick themselves
+function RemovePicker({ game, me, selected, onSelect }: { game: GameState; me: string; selected: string | null; onSelect: (id: string) => void }) {
+  return (
+    <div className="flex flex-col gap-2">
+      {game.players.map((p) => {
+        const self = p.id === me
+        const on = selected === p.id
+        return (
+          <button key={p.id} type="button" disabled={self} aria-pressed={on} onClick={() => onSelect(p.id)} style={self ? { opacity: 1 } : undefined}
+            className={`flex min-h-[52px] items-center gap-3 rounded-[10px] border-2 px-4 text-left text-lg font-extrabold ${self ? 'border-dashed border-[#6b4a2f] text-[#c9b394]' : on ? 'border-[#ffb547] bg-[#ffb547] text-[#24160e]' : 'border-[#6b4a2f] bg-[#3a2414] text-[#f5e6cf]'}`}>
+            <span className="min-w-0 flex-1 break-words">{p.name}{game.mode === 'teams' && <span className="text-[15px]" style={{ color: on ? '#24160e' : TEAM_COLOR[p.team] }}> · {teamName(p.team)}</span>}</span>
+            <span className="text-sm font-bold">{self ? 'You' : on ? 'Selected' : ''}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+// a short notice on every phone when the host takes someone out, tap OK or it fades after a few seconds
+function LeftNotice({ game }: { game: GameState }) {
+  const gone = game.gone ?? []
+  // anyone who left before this phone loaded isn't news
+  const [seen, setSeen] = useState(gone.length)
+  // a new game starts the list over
+  if (gone.length < seen) setSeen(gone.length)
+  const fresh = gone.filter((g) => g.seq > seen)
+  // clears itself after a while
+  useEffect(() => {
+    if (!fresh.length) return
+    const id = window.setTimeout(() => setSeen(gone.length), 6000)
+    return () => clearTimeout(id)
+  }, [fresh.length, gone.length])
+  if (!fresh.length) return null
+  return (
+    <div role="status" className="fq-in flex items-center gap-3 rounded-xl border-2 border-[#ff7a6b] bg-[#3a2414] px-3.5 py-2.5" data-testid="left-notice">
+      <span className="min-w-0 flex-1 break-words text-[17px] font-extrabold text-[#ff7a6b]">{fresh.map((g) => `${g.name} left the game`).join('. ')}</span>
+      <button type="button" onClick={() => setSeen(gone.length)} className={SECONDARY}>OK</button>
+    </div>
+  )
+}
+
+// why a removal ended the game early, in plain words
+function endedLine(game: GameState) {
+  const e = game.ended
+  if (!e) return null
+  if (e.why === 'few') return `Only ${game.players.map((p) => p.name).join(' and ')} is left, so the game ended.`
+  return e.why === 'alone' ? `${teamName(e.team)} has nobody left to guess.` : `${teamName(e.team)} has nobody left.`
 }
 
 // the scoreboard: both teams, or the group total and cards left in co-op
@@ -386,6 +464,7 @@ function GameOver({ game, me, host }: { game: GameState; me: Player; host?: Host
   }, [])
   const coop = game.mode === 'coop'
   const total = game.scores[0]
+  const early = endedLine(game)
 
   return (
     <>
@@ -394,13 +473,15 @@ function GameOver({ game, me, host }: { game: GameState; me: Player; host?: Host
       <section className={PANEL}>
         {coop ? (
           <>
-            <span className="text-sm font-extrabold tracking-[0.14em] text-[#c9b394]">DECK FINISHED · {game.played} CARDS</span>
+            <span className="text-sm font-extrabold tracking-[0.14em] text-[#c9b394]">{early ? 'GAME ENDED EARLY' : 'DECK FINISHED'} · {game.played} {game.played === 1 ? 'CARD' : 'CARDS'}</span>
             <h1 className="fq-display m-0 text-[56px] leading-none text-[#ffb547]">{total} points</h1>
             <span className="fq-display text-[34px] leading-none">{tierFor(total)}</span>
+            {early && <span className="text-[17px] font-extrabold">{early}</span>}
           </>
         ) : (
           <>
-            <span className="text-sm font-extrabold tracking-[0.14em] text-[#c9b394]">GAME OVER · FIRST TO {game.goal}</span>
+            <span className="text-sm font-extrabold tracking-[0.14em] text-[#c9b394]">{early ? 'GAME ENDED EARLY' : `GAME OVER · FIRST TO ${game.goal}`}</span>
+            {early && <span className="text-[17px] font-extrabold">{early}</span>}
             <h1 className="fq-display m-0 text-[56px] leading-none" style={{ color: TEAM_COLOR[game.winner!] }}>{teamName(game.winner!)} wins</h1>
             <span className="text-[17px] font-extrabold">{game.scores[0]} to {game.scores[1]}{me.team === game.winner ? '. Your team won.' : ''}</span>
           </>
