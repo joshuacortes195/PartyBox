@@ -1,19 +1,42 @@
 // small pieces every camouflage screen shares: the frame, buttons, the grid, the peek card and the scoreboard
 
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { GOAL_POINTS, nameOf, topicOf } from '../engine'
 import type { GameState } from '../engine'
 import { GAME_NAME, PILL, tilt } from './look'
 import '../theme.css'
 
-// the mint frame every screen sits in, with a big leaf in the corner
+// the mint frame every screen sits in, with a leaf at the bottom where no text sits on it
 export const Frame = ({ children }: { children: ReactNode }) => (
   <div className="cm-root relative min-h-[100dvh] overflow-x-hidden">
-    <Leaf className="pointer-events-none absolute -right-16 top-10 opacity-50" size={220} />
-    <main className="relative mx-auto flex w-full max-w-md flex-col gap-4 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[18px]">{children}</main>
+    <main className="relative mx-auto flex w-full max-w-md flex-col gap-4 px-4 pb-[calc(max(1.5rem,env(safe-area-inset-bottom))+var(--cm-dock,0px))] pt-[18px]">
+      {children}
+      <Leaf className="pointer-events-none mx-auto opacity-60" size={64} />
+    </main>
   </div>
 )
+
+// the bar docked to the bottom of the screen with the button you need right now, so it's never below the fold
+export function Dock({ children }: { children: ReactNode }) {
+  const bar = useRef<HTMLDivElement>(null)
+  // pads the bottom of the page as much as the bar is tall, so the bar never covers anything
+  useLayoutEffect(() => {
+    const el = bar.current
+    if (!el) return
+    const root = document.documentElement.style
+    const fit = () => root.setProperty('--cm-dock', `${el.offsetHeight}px`)
+    fit()
+    const watch = new ResizeObserver(fit)
+    watch.observe(el)
+    return () => { watch.disconnect(); root.removeProperty('--cm-dock') }
+  }, [])
+  return (
+    <div ref={bar} className="cm-dock fixed inset-x-0 bottom-0 z-20">
+      <div className="mx-auto flex w-full max-w-md flex-col gap-2 px-4 pb-[max(14px,env(safe-area-inset-bottom))] pt-3">{children}</div>
+    </div>
+  )
+}
 
 // the greenhouse leaf drawing
 export const Leaf = ({ className = '', size = 40 }: { className?: string; size?: number }) => (
@@ -126,8 +149,11 @@ const Covered = () => (
 )
 
 // the big sticker card with the hold to peek button under it
-export function PeekCard({ game, me }: { game: GameState; me: string }) {
+// onLook fires the first time the card is held open, so got it can't be tapped blind
+export function PeekCard({ game, me, onLook }: { game: GameState; me: string; onLook?: () => void }) {
   const [holding, setHolding] = useState(false)
+  // holding the button open counts as having looked
+  const hold = (on: boolean) => { setHolding(on); if (on) onLook?.() }
   return (
     <>
       <div className="cm-sticker cm-in flex min-h-[250px] flex-col items-center justify-center gap-2 p-[22px]" style={tilt(-2)} aria-live="polite">
@@ -144,7 +170,7 @@ export function PeekCard({ game, me }: { game: GameState; me: string }) {
           <span className="text-sm font-extrabold">Covered again when you let go</span>
         </div>
       </div>
-      <HoldButton holding={holding} setHolding={setHolding} label="Hold to peek" className="cm-btn cm-light min-h-[84px] text-2xl" />
+      <HoldButton holding={holding} setHolding={hold} label="Hold to peek" className="cm-btn cm-light min-h-[84px] text-2xl" />
     </>
   )
 }
@@ -179,7 +205,7 @@ export function Scoreboard({ game, me, gained }: { game: GameState; me: string; 
           const plus = game.gained[p.id] ?? 0
           return (
             <li key={p.id} className="flex min-h-10 items-center gap-2 border-b-2 border-[#c3e2bd] text-[17px] font-extrabold last:border-0">
-              <span className="flex-1 truncate">{p.name}{p.id === me ? ' (you)' : ''}</span>
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{p.name}{p.id === me ? ' (you)' : ''}</span>
               {gained && plus > 0 && <span className="rounded-full bg-[#9fd39a] px-2.5 py-0.5 text-[15px]">+{plus}</span>}
               <span className="w-8 text-right text-xl">{game.scores[p.id] ?? 0}</span>
             </li>
@@ -201,8 +227,8 @@ export function VoteList({ game, me }: { game: GameState; me: string }) {
       <ul className="m-0 grid list-none grid-cols-2 gap-1.5 p-0">
         {entries.map(([from, to]) => (
           <li key={from} className="flex min-w-0 flex-col rounded-[14px] border-[3px] border-[#12301f] bg-white px-3 py-1.5 text-[15px] font-bold">
-            <span className="truncate">{who(from)}</span>
-            <span className="truncate font-extrabold text-[#0f5132]">voted {nameOf(game, to)}</span>
+            <span className="[overflow-wrap:anywhere]">{who(from)}</span>
+            <span className="font-extrabold text-[#0f5132] [overflow-wrap:anywhere]">voted {nameOf(game, to)}</span>
           </li>
         ))}
       </ul>

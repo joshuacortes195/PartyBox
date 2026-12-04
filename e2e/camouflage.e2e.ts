@@ -6,6 +6,12 @@ import type { Page } from '@playwright/test'
 // reads the host's saved data straight from the host tab
 const hostData = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('pb:cm:host')!))
 
+// taps a button that makes a move, then waits like a person would, since taps right after a move are ignored for a moment
+async function move(page: Page, name: string) {
+  await page.getByRole('button', { name, exact: true }).click()
+  await page.waitForTimeout(450)
+}
+
 // holds the peek button down, runs the check, then lets go
 async function peek(page: Page, check: () => Promise<void>) {
   await page.getByRole('button', { name: 'Hold to peek' }).hover()
@@ -44,7 +50,7 @@ test('three players get a secret card, give clues, catch the hider and see the w
 
   // start, then fix the topic, word, hider and dealer so the test knows what comes next
   await ana.getByRole('button', { name: 'Start the game' }).click()
-  await expect(ana.getByRole('button', { name: 'Got it' })).toBeVisible()
+  await expect(ana.getByRole('button', { name: 'Look at your card first' })).toBeVisible()
   await ana.evaluate(() => {
     const h = JSON.parse(localStorage.getItem('pb:cm:host')!)
     const [a, , c] = h.lobby.map((p: { id: string }) => p.id)
@@ -55,6 +61,9 @@ test('three players get a secret card, give clues, catch the hider and see the w
   await ana.reload()
   await expect(ana.getByText('Ana goes first')).toBeVisible()
   await expect(cam.getByText('Ana goes first')).toBeVisible()
+
+  // got it is locked until the card has been held open
+  await expect(ben.getByRole('button', { name: 'Look at your card first' })).toBeDisabled()
 
   // the card stays covered until held, and covers again on let go
   await expect(ben.getByText('Brownie')).toHaveCount(0)
@@ -78,10 +87,10 @@ test('three players get a secret card, give clues, catch the hider and see the w
   })
 
   // the clues wait until all three have looked
-  await ben.getByRole('button', { name: 'Got it' }).click()
-  await cam.getByRole('button', { name: 'Got it' }).click()
+  await move(ben, 'Got it')
+  await move(cam, 'Got it')
   await expect(ana.getByText('2 of 3 have looked')).toBeVisible()
-  await ana.getByRole('button', { name: 'Got it' }).click()
+  await move(ana, 'Got it')
 
   // every phone shows the same grid and the clue order from the dealer
   for (const p of everyone) {
@@ -90,24 +99,24 @@ test('three players get a secret card, give clues, catch the hider and see the w
   }
   await expect(ben.getByText('Ana is saying a word')).toBeVisible()
   await expect(ben.getByRole('button', { name: 'Said it' })).toHaveCount(0)
-  await ana.getByRole('button', { name: 'Said it' }).click()
-  await ben.getByRole('button', { name: 'Said it' }).click()
-  await cam.getByRole('button', { name: 'Said it' }).click()
+  await move(ana, 'Said it')
+  await move(ben, 'Said it')
+  await move(cam, 'Said it')
 
   // 3 players keep the grid up for the vote, and you can't vote for yourself
   await expect(ben.getByRole('heading', { name: "Who's the Hider?" })).toBeVisible()
   await expect(ben.getByLabel('Desserts words')).toBeVisible()
   await expect(ben.getByRole('button', { name: /Ben \(you\)/ })).toBeDisabled()
   await ana.getByRole('button', { name: /^Cam/ }).click()
-  await ana.getByRole('button', { name: 'Vote for Cam' }).click()
+  await move(ana, 'Vote for Cam')
   await ben.getByRole('button', { name: /^Cam/ }).click()
-  await ben.getByRole('button', { name: 'Vote for Cam' }).click()
+  await move(ben, 'Vote for Cam')
 
   // votes stay hidden until the last one is in
   await expect(cam.getByText('2 of 3 voted')).toBeVisible()
   await expect(cam.getByText('voted Cam')).toHaveCount(0)
   await cam.getByRole('button', { name: /^Ana/ }).click()
-  await cam.getByRole('button', { name: 'Vote for Ana' }).click()
+  await move(cam, 'Vote for Ana')
 
   // cam is caught, everyone sees it, and with 3 players cam gets 2 guesses
   await expect(ana.getByText('Cam is the Hider')).toBeVisible()
@@ -115,24 +124,26 @@ test('three players get a secret card, give clues, catch the hider and see the w
   await expect(cam.getByRole('heading', { name: 'Caught. Pick the secret word.' })).toBeVisible()
   await expect(cam.getByText(/2 guesses left/)).toBeVisible()
   await cam.getByRole('button', { name: 'Cupcake' }).click()
-  await cam.getByRole('button', { name: 'Guess Cupcake' }).click()
+  await move(cam, 'Guess Cupcake')
   await expect(cam.getByText('Not Cupcake. Try again.')).toBeVisible()
   await expect(cam.getByRole('button', { name: /Cupcake/ })).toBeDisabled()
   await cam.getByRole('button', { name: 'Pudding' }).click()
-  await cam.getByRole('button', { name: 'Guess Pudding' }).click()
+  await move(cam, 'Guess Pudding')
 
   // everyone sees the word, the hider and the points
   for (const p of everyone) {
     await expect(p.getByText('The word was')).toBeVisible()
     await expect(p.getByText('Brownie', { exact: true }).first()).toBeVisible()
-    await expect(p.getByText('Caught, and the guess was wrong. +2 for everyone else.')).toBeVisible()
+    await expect(p.getByText(/Caught, and the guess was wrong\. (You|The Hider) guessed Cupcake and Pudding\. \+2 for everyone else\./)).toBeVisible()
   }
   const g = (await hostData(ana)).game
   const [a, b, c] = g.players.map((p: { id: string }) => p.id)
   expect(g.scores).toEqual({ [a]: 2, [b]: 2, [c]: 0 })
 
   // next round, the last hider goes first
-  await ben.getByRole('button', { name: 'Next round' }).click()
+  await move(ben, 'Next round')
   for (const p of everyone) await expect(p.getByText('Cam goes first')).toBeVisible()
+  // a fresh round locks got it again until the card is held
+  await expect(ben.getByRole('button', { name: 'Look at your card first' })).toBeDisabled()
   expect((await hostData(ana)).game.round).toBe(2)
 })

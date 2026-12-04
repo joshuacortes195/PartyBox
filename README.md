@@ -23,8 +23,8 @@ A word bluffing game for 3 to 8 players. Every round has a topic card with 16 wo
 
 How a round works:
 
-1. Everyone holds the Hold to peek button to see their card (it covers again on let go) and taps Got it. The round waits for everyone.
-2. Every phone shows the same 4 by 4 topic grid. Going clockwise from the first player, each player says one word out loud and taps Said it. The host can move the turn along. With 7 or 8 players the grid hides once the clues are done.
+1. Everyone holds the Hold to peek button to see their card (it covers again on let go) and taps Got it, which only unlocks once they have held their card open that round. The round waits for everyone.
+2. Every phone shows the same 4 by 4 topic grid. Going clockwise from the first player, each player says one word out loud and taps Said it. The host can move the turn along from the menu, with a confirm. With 7 or 8 players the grid hides once the clues are done.
 3. Everyone votes for one other player. Votes stay hidden until the last one is in. Most votes is accused, and a tie is broken by the first player, only among the tied players.
 4. Wrong player accused: the Hider gets away and scores 2. Hider accused: they get 1 guess at the word on the grid (2 with 3 players). Right is 1 point for the Hider, wrong is 2 points for everyone else.
 5. The word and the Hider are shown to everyone. The Hider goes first next round. First to 5 points wins, or the host picks Free play.

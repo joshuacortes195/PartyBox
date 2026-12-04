@@ -1,6 +1,6 @@
 // every player's phone, the host's included: your card, the shared grid, the clue order, the vote and the scores
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { prettyCode } from '../../../lib/storage'
 import { useWakeLock } from '../../../lib/screen'
@@ -9,7 +9,7 @@ import type { HostTools, ScreenProps } from '../../../platform/types'
 import { MAX_PLAYERS, MIN_PLAYERS, clueOrder, cluePlayer, gridHidden, nameOf, playerById, topicOf } from '../engine'
 import type { Action, GameState } from '../engine'
 import { GAME_NAME, GO, LIGHT, PILL, tilt } from './look'
-import { Frame, Grid, GridHidden, PeekAgain, PeekCard, Scoreboard, Sheet, Title, TopicLine, VoteList, Waiting } from './parts'
+import { Dock, Frame, Grid, GridHidden, PeekAgain, PeekCard, Scoreboard, Sheet, Title, TopicLine, VoteList, Waiting } from './parts'
 import RulesContent from './RulesContent'
 
 type Act = (a: Action) => void
@@ -54,8 +54,11 @@ export default function Screen({ me, code, snap, act, host }: ScreenProps<GameSt
 function Table({ game, me, code, act, host }: { game: GameState; me: string; code: string; act: Act; host?: HostTools }) {
   const [rules, setRules] = useState(false)
   const [menu, setMenu] = useState(false)
-  const [ending, setEnding] = useState<null | 'again' | 'setup'>(null)
+  const [ending, setEnding] = useState<null | 'again' | 'setup' | 'skip'>(null)
   const closeMenu = () => { setMenu(false); setEnding(null) }
+
+  // every new step starts at the top of the page, not wherever the last one was scrolled to
+  useEffect(() => { window.scrollTo(0, 0) }, [game.phase, game.round])
 
   // the menu, with host tools on the host's phone
   const menuSheet = menu && (
@@ -67,17 +70,26 @@ function Table({ game, me, code, act, host }: { game: GameState; me: string; cod
       {host && (
         <>
           {/* a phone that died would hold everyone up */}
-          {game.phase === 'peek' && <button type="button" onClick={() => { host.skip(); closeMenu() }} className={LIGHT}>Start the clues without waiting</button>}
-          {game.phase === 'clues' && <button type="button" onClick={() => { host.skip(); closeMenu() }} className={LIGHT}>Move on from {nameOf(game, cluePlayer(game))}</button>}
+          {/* both ask once more before skipping, since they move on without that player */}
+          {(game.phase === 'peek' || game.phase === 'clues') && (ending === 'skip' ? (
+            <Confirm
+              ask={game.phase === 'peek' ? 'Start the clues without the players who haven\'t tapped Got it?' : `Skip ${nameOf(game, cluePlayer(game))}'s word and move on?`}
+              yes={game.phase === 'peek' ? 'Yes, start the clues' : `Yes, skip ${nameOf(game, cluePlayer(game))}`}
+              onYes={() => { host.skip(); closeMenu() }} onNo={() => setEnding(null)} />
+          ) : (
+            <button type="button" onClick={() => setEnding('skip')} className={LIGHT}>
+              {game.phase === 'peek' ? 'Start the clues without waiting' : `Move on from ${nameOf(game, cluePlayer(game))}`}
+            </button>
+          ))}
           {ending === 'again' ? (
-            <button type="button" onClick={() => { host.playAgain(); closeMenu() }} className={GO}>Yes, start a new game</button>
+            <Confirm ask="Start a new game? Scores go back to 0." yes="Yes, start a new game" onYes={() => { host.playAgain(); closeMenu() }} onNo={() => setEnding(null)} />
           ) : (
             <button type="button" onClick={() => setEnding('again')} className={LIGHT}>Play again</button>
           )}
           {ending === 'setup' ? (
-            <button type="button" onClick={host.toSetup} className={GO}>Yes, end this game</button>
+            <Confirm ask="End this game and go back to setup?" yes="Yes, end this game" onYes={host.toSetup} onNo={() => setEnding(null)} />
           ) : (
-            <button type="button" onClick={() => setEnding('setup')} className={LIGHT}>End game and go back to setup</button>
+            <button type="button" onClick={() => setEnding('setup')} className={LIGHT}>End game, back to setup</button>
           )}
           <p className="m-0 text-sm font-bold">Your phone runs the game. Keep this page open or everyone waits until you're back.</p>
         </>
@@ -97,13 +109,15 @@ function Table({ game, me, code, act, host }: { game: GameState; me: string; cod
         </div>
       </header>
 
-      {game.phase === 'peek' && <Peek game={game} me={me} act={act} />}
-      {game.phase === 'clues' && <Clues game={game} me={me} act={act} host={host} />}
+      {game.phase === 'peek' && <Peek key={game.round} game={game} me={me} act={act} />}
+      {game.phase === 'clues' && <Clues game={game} me={me} act={act} />}
       {game.phase === 'vote' && <Vote key={game.round} game={game} me={me} act={act} />}
       {game.phase === 'tiebreak' && <Tiebreak key={game.round} game={game} me={me} act={act} />}
       {game.phase === 'guess' && <Guess key={`${game.round}-${game.guesses.length}`} game={game} me={me} act={act} />}
       {game.phase === 'result' && <Result game={game} me={me} act={act} />}
       {game.phase === 'over' && <Winner game={game} me={me} host={host} />}
+      {/* hint for the host, the skip lives in the menu so a double tap can't hit it */}
+      {host && game.phase === 'clues' && cluePlayer(game) !== me && <p className="m-0 text-center text-sm font-bold">If {nameOf(game, cluePlayer(game))} forgets to tap, open Menu to move on.</p>}
 
       {menuSheet}
       <RulesDrawer open={rules} onClose={() => setRules(false)} title={`How to play ${GAME_NAME}`} className="cm-drawer">
@@ -113,21 +127,38 @@ function Table({ game, me, code, act, host }: { game: GameState; me: string; cod
   )
 }
 
+// asks once more before a host tool, the question sits where the tapped button was so a double tap can't say yes
+function Confirm({ ask, yes, onYes, onNo }: { ask: string; yes: string; onYes: () => void; onNo: () => void }) {
+  return (
+    <div className="cm-chip flex flex-col gap-2 bg-white p-3">
+      <p className="m-0 min-h-[52px] text-base font-extrabold">{ask}</p>
+      <button type="button" onClick={onYes} className={GO}>{yes}</button>
+      <button type="button" onClick={onNo} className={LIGHT}>Cancel</button>
+    </div>
+  )
+}
+
 // the secret card behind the hold to peek cover, then got it
+// got it stays locked until this phone has held the card open at least once this round
 function Peek({ game, me, act }: { game: GameState; me: string; act: Act }) {
   const ready = game.ready.includes(me)
+  const [looked, setLooked] = useState(false)
+  const label = ready ? 'Waiting for the others' : looked ? 'Got it' : 'Look at your card first'
   return (
     <>
       <h1 className="cm-display m-0 text-[32px] font-normal leading-none">Round {game.round}. Hold your phone close.</h1>
-      <PeekCard game={game} me={me} />
-      <button type="button" disabled={ready} onClick={() => act({ type: 'ready' })} className={GO}>{ready ? 'Waiting for the others' : 'Got it'}</button>
-      <span role="status" className="text-center text-[15px] font-extrabold">{game.ready.length} of {game.players.length} have looked</span>
+      <PeekCard game={game} me={me} onLook={() => setLooked(true)} />
+      {/* got it sits on top of the bar with the count under it, so it's not where said it shows up next */}
+      <Dock>
+        <button type="button" disabled={ready || !looked} onClick={() => act({ type: 'ready' })} className={GO}>{label}</button>
+        <span role="status" className="text-center text-[15px] font-extrabold">{game.ready.length} of {game.players.length} have looked</span>
+      </Dock>
     </>
   )
 }
 
 // the shared grid and who says a word when
-function Clues({ game, me, act, host }: { game: GameState; me: string; act: Act; host?: HostTools }) {
+function Clues({ game, me, act }: { game: GameState; me: string; act: Act }) {
   const order = clueOrder(game)
   const now = cluePlayer(game)
   return (
@@ -145,26 +176,22 @@ function Clues({ game, me, act, host }: { game: GameState; me: string; act: Act;
             return (
               <li key={id} aria-current={current ? 'step' : undefined} className={`flex min-h-[38px] items-center gap-2.5 rounded-full px-1.5 text-base ${current ? 'bg-[#9fd39a]' : ''}`}>
                 <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-[3px] border-[#12301f] text-[13px] font-extrabold ${done ? 'bg-[#0f5132] text-white' : 'bg-white'}`}>{i + 1}</span>
-                <span className="flex-1 truncate font-extrabold">{nameOf(game, id)}{id === me ? ' (you)' : ''}</span>
+                <span className="min-w-0 flex-1 font-extrabold [overflow-wrap:anywhere]">{nameOf(game, id)}{id === me ? ' (you)' : ''}</span>
                 <span className="shrink-0 text-sm font-bold">{note}</span>
               </li>
             )
           })}
         </ol>
       </section>
-      {now === me ? (
-        <>
+      {now !== me && <Waiting>{nameOf(game, now)} is saying a word</Waiting>}
+      <PeekAgain game={game} me={me} />
+      {/* your turn: the prompt then said it at the very bottom of the bar */}
+      {now === me && (
+        <Dock>
           <p className="m-0 text-center text-lg font-extrabold">Your turn. Say one word out loud, then tap Said it.</p>
           <button type="button" onClick={() => act({ type: 'said' })} className={GO}>Said it</button>
-        </>
-      ) : (
-        <>
-          <Waiting>{nameOf(game, now)} is saying a word</Waiting>
-          {/* the host can move things along if someone forgets to tap */}
-          {host && <button type="button" onClick={host.skip} className={LIGHT}>{nameOf(game, now)} said it, next</button>}
-        </>
+        </Dock>
       )}
-      <PeekAgain game={game} me={me} />
     </>
   )
 }
@@ -196,13 +223,12 @@ function Vote({ game, me, act }: { game: GameState; me: string; act: Act }) {
               return (
                 <button key={p.id} type="button" disabled={self} aria-pressed={on} onClick={() => setSel(p.id)} style={self ? { opacity: 1 } : undefined}
                   className={`flex min-h-[56px] items-center gap-3 rounded-[18px] border-[3px] px-4 text-left text-lg font-extrabold ${self ? 'border-dashed border-[#5fa35a] bg-transparent' : on ? 'border-[#12301f] bg-[#0f5132] text-white shadow-[4px_4px_0_#12301f]' : 'border-[#12301f] bg-white shadow-[4px_4px_0_#12301f]'}`}>
-                  <span className="flex-1 truncate">{self ? `${p.name} (you)` : p.name}</span>
+                  <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{self ? `${p.name} (you)` : p.name}</span>
                   <span className="text-sm font-bold">{self ? "can't vote for yourself" : on ? 'Selected' : ''}</span>
                 </button>
               )
             })}
           </div>
-          <button type="button" disabled={!sel} onClick={() => sel && act({ type: 'vote', target: sel })} className={GO}>{sel ? `Vote for ${nameOf(game, sel)}` : 'Pick a player'}</button>
         </>
       )}
       {/* how many have voted so far */}
@@ -213,6 +239,12 @@ function Vote({ game, me, act }: { game: GameState; me: string; act: Act }) {
         <span role="status" className="font-extrabold">{voted} of {game.players.length} voted</span>
       </div>
       <PeekAgain game={game} me={me} />
+      {/* the vote button docked at the bottom until you've voted */}
+      {!(mine || game.voted.includes(me)) && (
+        <Dock>
+          <button type="button" disabled={!sel} onClick={() => sel && act({ type: 'vote', target: sel })} className={`${GO} [overflow-wrap:anywhere]`}>{sel ? `Vote for ${nameOf(game, sel)}` : 'Pick a player'}</button>
+        </Dock>
+      )}
     </>
   )
 }
@@ -225,21 +257,27 @@ function Tiebreak({ game, me, act }: { game: GameState; me: string; act: Act }) 
     <>
       <h1 className="cm-display m-0 text-[32px] font-normal leading-none">It's a tie</h1>
       <p className="m-0 text-base font-bold">Tied on the most votes: {names}. {nameOf(game, game.dealerId)} went first, so they pick who's accused.</p>
-      <VoteList game={game} me={me} />
       {game.dealerId === me ? (
         <>
           <div className="flex flex-col gap-2">
             {game.tied.map((id) => (
               <button key={id} type="button" aria-pressed={sel === id} onClick={() => setSel(id)}
-                className={`flex min-h-[56px] items-center rounded-[18px] border-[3px] border-[#12301f] px-4 text-left text-lg font-extrabold shadow-[4px_4px_0_#12301f] ${sel === id ? 'bg-[#0f5132] text-white' : 'bg-white'}`}>
+                className={`flex min-h-[56px] items-center rounded-[18px] border-[3px] border-[#12301f] px-4 text-left text-lg font-extrabold shadow-[4px_4px_0_#12301f] [overflow-wrap:anywhere] ${sel === id ? 'bg-[#0f5132] text-white' : 'bg-white'}`}>
                 {nameOf(game, id)}{id === me ? ' (you)' : ''}
               </button>
             ))}
           </div>
-          <button type="button" disabled={!sel} onClick={() => sel && act({ type: 'pick', target: sel })} className={GO}>{sel ? `Accuse ${nameOf(game, sel)}` : 'Pick one of the tied players'}</button>
         </>
       ) : <Waiting>{nameOf(game, game.dealerId)} is breaking the tie</Waiting>}
+      {/* the votes under the picks, so the dealer sees the tied names first */}
+      <VoteList game={game} me={me} />
       <GridOrHidden game={game} />
+      {/* the dealer's accuse button docked at the bottom */}
+      {game.dealerId === me && (
+        <Dock>
+          <button type="button" disabled={!sel} onClick={() => sel && act({ type: 'pick', target: sel })} className={`${GO} [overflow-wrap:anywhere]`}>{sel ? `Accuse ${nameOf(game, sel)}` : 'Pick a tied player'}</button>
+        </Dock>
+      )}
     </>
   )
 }
@@ -258,8 +296,10 @@ function Guess({ game, me, act }: { game: GameState; me: string; act: Act }) {
         {game.guesses.length > 0 && <p className="m-0 rounded-[14px] bg-[#c3e2bd] p-3 font-extrabold">Not {topicOf(game).words[game.guesses[0]]}. Try again.</p>}
         <Grid game={game} selected={sel} onPick={setSel} />
         <span className="text-sm font-bold">Topic: {topicOf(game).name}</span>
-        <button type="button" disabled={sel === null} onClick={() => sel !== null && act({ type: 'guess', index: sel })} className={GO}>{sel === null ? 'Tap a word' : `Guess ${topicOf(game).words[sel]}`}</button>
         <Scoreboard game={game} me={me} />
+        <Dock>
+          <button type="button" disabled={sel === null} onClick={() => sel !== null && act({ type: 'guess', index: sel })} className={GO}>{sel === null ? 'Tap a word' : `Guess ${topicOf(game).words[sel]}`}</button>
+        </Dock>
       </>
     )
   }
@@ -284,13 +324,15 @@ function Reveal({ game, me }: { game: GameState; me: string }) {
   const hiderName = hider === me ? 'You' : nameOf(game, hider)
   const accused = game.accusedId === me ? 'you' : nameOf(game, game.accusedId)
   const word = game.word === null ? '?' : topicOf(game).words[game.word]
+  // the wrong words the hider picked, for the miss line
+  const tried = game.guesses.map((i) => topicOf(game).words[i]).join(' and ')
   // the headline for how the round ended
   const head = game.outcome === 'escaped' ? `${hiderName} got away` : game.outcome === 'guessed' ? `${hiderName} named the word` : `${hiderName} missed the word`
   const line = game.outcome === 'escaped'
     ? `The vote went to ${accused}, but ${hiderName === 'You' ? 'you were' : `${hiderName} was`} the Hider. +2 for the Hider.`
     : game.outcome === 'guessed'
       ? `Caught, but the guess was right. +1 for the Hider.`
-      : `Caught, and the guess was wrong. +2 for everyone else.`
+      : `Caught, and the guess was wrong. ${hiderName === 'You' ? 'You' : 'The Hider'} guessed ${tried}. +2 for everyone else.`
   return (
     <>
       <h1 className="cm-display m-0 text-[34px] font-normal leading-none">{head}</h1>
@@ -313,14 +355,17 @@ function Result({ game, me, act }: { game: GameState; me: string; act: Act }) {
       <Reveal game={game} me={me} />
       <Scoreboard game={game} me={me} gained />
       <VoteList game={game} me={me} />
-      <button type="button" onClick={() => act({ type: 'next' })} className={GO}>Next round</button>
-      <span className="text-center text-sm font-bold">{nameOf(game, game.hiderId)} goes first next round. Anyone can tap Next round.</span>
+      <Dock>
+        <button type="button" onClick={() => act({ type: 'next' })} className={GO}>Next round</button>
+        <span className="text-center text-sm font-bold">{nameOf(game, game.hiderId)} goes first next round. Anyone can tap Next round.</span>
+      </Dock>
     </>
   )
 }
 
 // the end of the game: who won and the last round's reveal
 function Winner({ game, me, host }: { game: GameState; me: string; host?: HostTools }) {
+  const [leaving, setLeaving] = useState(false)
   const names = game.winners.map((id) => (id === me ? 'You' : nameOf(game, id)))
   const head = names.length === 1 ? (names[0] === 'You' ? 'You win' : `${names[0]} wins`) : `${names.join(' and ')} win`
   return (
@@ -334,7 +379,12 @@ function Winner({ game, me, host }: { game: GameState; me: string; host?: HostTo
       {host ? (
         <div className="flex flex-col gap-3">
           <button type="button" onClick={host.playAgain} className={GO}>Play again</button>
-          <button type="button" onClick={host.toSetup} className={LIGHT}>Back to setup</button>
+          {/* back to setup ends the game, so it asks once more */}
+          {leaving ? (
+            <Confirm ask="End this game and go back to setup?" yes="Yes, back to setup" onYes={host.toSetup} onNo={() => setLeaving(false)} />
+          ) : (
+            <button type="button" onClick={() => setLeaving(true)} className={LIGHT}>Back to setup</button>
+          )}
         </div>
       ) : <Waiting>Waiting for the host to start the next game</Waiting>}
     </>
