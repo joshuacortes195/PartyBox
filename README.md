@@ -89,6 +89,8 @@ How a turn works:
 
 The first squad with all its words turned over wins, even if the other squad found the last one. When it ends every phone shows the whole key with the Trap ringed, and Play again deals a new board with the other squad starting.
 
+If a phone goes away for good, the host can use Remove a player who left in the menu. A Guesser just leaves their squad. A Clue giver is replaced by the next player on that squad, who gets the key, and the turn carries on. If a squad is left with nobody to guess, the other squad wins.
+
 ## How a game runs
 
 1. The host opens PartyBox on their phone, picks a game and taps **Host game**, then types their name. It shows a 6 digit room code.

@@ -1,7 +1,7 @@
 // tests for every secret names rule and edge case
 
 import { describe, expect, it } from 'vitest'
-import { BOARD_SIZE, clueProblem, createGame, hide, hostSkip, maxGuesses, reduce, reveal, wordsLeft } from './engine'
+import { BOARD_SIZE, canPlayAgain, clueProblem, createGame, hide, hostRemove, hostSkip, maxGuesses, nameOf, reduce, reveal, wordsLeft } from './engine'
 import type { Action, GameState, Kind, Player, Squad } from './engine'
 import { WORD_BANK } from './words'
 
@@ -312,5 +312,135 @@ describe('play again and host tools', () => {
     expect(after.turn).toBe('teal')
     const c = game()
     expect(hostSkip(c)).toBe(c)
+  })
+})
+
+// six players: ana (host) and cal give clues, bo and eve guess for orange, di and fay guess for teal
+const SIX: Player[] = [
+  { id: 'ana', name: 'Ana', squad: 'orange' },
+  { id: 'bo', name: 'Bo', squad: 'orange' },
+  { id: 'cal', name: 'Cal', squad: 'teal' },
+  { id: 'di', name: 'Di', squad: 'teal' },
+  { id: 'eve', name: 'Eve', squad: 'orange' },
+  { id: 'fay', name: 'Fay', squad: 'teal' },
+]
+const six = (over: Partial<GameState> = {}): GameState => {
+  const s = createGame({ players: SIX, givers: { orange: 'ana', teal: 'cal' }, hostId: 'ana', starter: 'orange', seed: 7 })
+  return { ...s, key: [...KEY], ...over }
+}
+
+describe('removing a player who left', () => {
+  it('a removed guesser just leaves their squad and the turn goes on', () => {
+    const g = play(six(), [['ana', { type: 'clue', word: 'fruit', number: 2 }], ['bo', { type: 'guess', index: 0 }]])
+    const s = hostRemove(g, 'bo')
+    expect(s.players.map((p) => p.id)).not.toContain('bo')
+    expect(s.phase).toBe('guess')
+    expect(s.turn).toBe('orange')
+    expect(s.guessesMade).toBe(1)
+    expect(s.givers).toEqual({ orange: 'ana', teal: 'cal' })
+    // their name still shows in the news
+    expect(s.events.at(-1)).toMatchObject({ k: 'left', by: 'bo', squad: 'orange', giver: null })
+    expect(nameOf(s, 'bo')).toBe('Bo')
+    // and their moves don't count anymore
+    expect(reduce(s, { type: 'guess', index: 1 }, 'bo')).toBe(s)
+    play(s, [['eve', { type: 'guess', index: 1 }]])
+  })
+
+  it('a removed clue giver is replaced by the next player on that squad, who gives the clue', () => {
+    // teal's turn to give a clue, cal leaves, di is next in seat order
+    const s = hostRemove(six({ turn: 'teal', starter: 'teal' }), 'cal')
+    expect(s.givers.teal).toBe('di')
+    expect(s.phase).toBe('clue')
+    expect(s.events.at(-1)).toMatchObject({ k: 'left', by: 'cal', squad: 'teal', giver: 'di' })
+    expect(reduce(s, { type: 'clue', word: 'fruit', number: 1 }, 'cal')).toBe(s)
+    const g = play(s, [['di', { type: 'clue', word: 'fruit', number: 1 }]])
+    // di can't guess anymore now they give clues
+    expect(reduce(g, { type: 'guess', index: 9 }, 'di')).toBe(g)
+    play(g, [['fay', { type: 'guess', index: 9 }]])
+  })
+
+  it('picks the next seat after the old clue giver, wrapping round', () => {
+    // fay sits last, so teal wraps round to cal
+    const s = createGame({ players: SIX, givers: { orange: 'ana', teal: 'fay' }, hostId: 'ana', starter: 'orange', seed: 7 })
+    expect(hostRemove(s, 'fay').givers.teal).toBe('cal')
+  })
+
+  it('a clue giver leaving mid guess keeps the turn going', () => {
+    const g = play(six({ turn: 'teal', starter: 'teal' }), [['cal', { type: 'clue', word: 'fruit', number: 2 }], ['di', { type: 'guess', index: 9 }]])
+    const s = hostRemove(g, 'cal')
+    expect(s.phase).toBe('guess')
+    expect(s.turn).toBe('teal')
+    expect(s.guessesMade).toBe(1)
+    expect(s.clue?.word).toBe('FRUIT')
+    expect(s.givers.teal).toBe('di')
+    play(s, [['fay', { type: 'guess', index: 10 }]])
+  })
+
+  it('only the new clue giver gets the key after a change', () => {
+    const s = hostRemove(six({ turn: 'teal', starter: 'teal' }), 'cal')
+    const { pub, secrets } = hide(s)
+    expect(Object.keys(secrets).sort()).toEqual(['ana', 'di'])
+    expect(pub.key).toEqual([])
+    expect(JSON.stringify(pub)).not.toMatch(/bystander|trap"/)
+    expect(reveal(pub, secrets.di).key).toEqual(KEY)
+    // the old giver and the guessers get nothing
+    for (const id of ['cal', 'fay', 'bo', 'eve']) expect(secrets[id]).toBeUndefined()
+  })
+
+  it('a removed flagger hands the free reveal to the new clue giver', () => {
+    const f = play(six(), [['ana', { type: 'clue', word: 'fruit', number: 2 }], ['cal', { type: 'flag' }]])
+    const s = hostRemove(f, 'cal')
+    expect(s.phase).toBe('freeReveal')
+    expect(s.flagger).toBe('di')
+    play(s, [['di', { type: 'freeReveal', index: 9 }]])
+  })
+
+  it('ends the game when a squad is left with only a clue giver', () => {
+    const s = hostRemove(game({ turn: 'teal' }), 'di')
+    expect(s.phase).toBe('over')
+    expect(s.winner).toBe('orange')
+    expect(s.winReason).toBe('left')
+    // the key goes to everyone
+    expect(hide(s).pub.key).toEqual(KEY)
+    expect(hide(s).secrets).toEqual({})
+    expect(s.events.map((e) => e.k).slice(-2)).toEqual(['left', 'win'])
+  })
+
+  it('ends the game when a clue giver leaves and their only guesser takes over', () => {
+    const s = hostRemove(game(), 'cal')
+    expect(s.givers.teal).toBe('di')
+    expect(s.phase).toBe('over')
+    expect(s.winner).toBe('orange')
+    expect(s.winReason).toBe('left')
+  })
+
+  it('ends the game when a squad has nobody left at all', () => {
+    // a squad of one, only cal on teal
+    const one = game({ players: PLAYERS.filter((p) => p.id !== 'di') })
+    const s = hostRemove(one, 'cal')
+    expect(s.players.filter((p) => p.squad === 'teal')).toHaveLength(0)
+    expect(s.phase).toBe('over')
+    expect(s.winner).toBe('orange')
+    expect(s.winReason).toBe('left')
+  })
+
+  it("refuses removing the host, a stranger, or anyone once it's over", () => {
+    const s = six()
+    expect(hostRemove(s, 'ana')).toBe(s)
+    expect(hostRemove(s, 'nobody')).toBe(s)
+    const over = hostRemove(game(), 'di')
+    expect(hostRemove(over, 'bo')).toBe(over)
+  })
+
+  it("won't deal a new board until both squads have 2 players again", () => {
+    const over = hostRemove(game(), 'di')
+    expect(canPlayAgain(over)).toBe(false)
+    expect(reduce(over, { type: 'again' }, 'ana')).toBe(over)
+    // with six, losing one teal guesser still leaves 2 a side
+    const fine = play(hostRemove(six(), 'fay'), [['ana', { type: 'clue', word: 'fruit', number: 1 }], ['bo', { type: 'guess', index: 24 }]])
+    expect(canPlayAgain(fine)).toBe(true)
+    const next = reduce(fine, { type: 'again' }, 'ana')
+    expect(next.players.map((p) => p.id)).not.toContain('fay')
+    expect(next.gone).toEqual([])
   })
 })
