@@ -6,7 +6,7 @@ import { prettyCode } from '../../../lib/storage'
 import { useWakeLock } from '../../../lib/screen'
 import RulesDrawer from '../../../platform/RulesDrawer'
 import type { HostTools, ScreenProps } from '../../../platform/types'
-import { isCaller, isGuesser, nameOf, nextTuner, other, teamName, tierFor } from '../engine'
+import { MAX_PLAYERS, isCaller, isGuesser, nameOf, nextTuner, other, suddenDeath, teamName, tierFor } from '../engine'
 import type { Action, GameState, Player } from '../engine'
 import Dial from './Dial'
 import { useNeedle } from './useNeedle'
@@ -49,6 +49,11 @@ export default function Screen({ me, code, snap, act, host }: ScreenProps<GameSt
   const player = game?.players.find((p) => p.id === me)
   // keeps phones awake while the game runs
   useWakeLock(!!game && game.phase !== 'over')
+  // every new screen opens at the top, so a small phone never lands half scrolled
+  const step = !snap ? 'wait' : !game ? 'lobby' : !player ? 'late' : `${game.round}-${game.phase}`
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [step])
 
   // before the first snapshot lands
   if (!snap) return <Frame><Waiting>Connecting to room {prettyCode(code)}</Waiting></Frame>
@@ -56,11 +61,14 @@ export default function Screen({ me, code, snap, act, host }: ScreenProps<GameSt
   // lobby view for phones while the host sets up
   if (!game) {
     const seated = snap.lobby.some((p) => p.id === me)
+    const free = snap.lobby.length < MAX_PLAYERS
     return (
       <Frame>
         <span className="fq-display text-[32px] leading-none">{GAME_NAME}</span>
-        <h1 className="fq-display m-0 text-[44px] leading-none text-[#ffb547]">{seated ? "You're in" : 'Room is full'}</h1>
-        <p className="m-0 text-[17px]">{seated ? 'Waiting for the host to pick teams and start.' : 'The host can make space for you.'}</p>
+        <h1 className="fq-display m-0 text-[44px] leading-none text-[#ffb547]">{seated ? "You're in" : free ? 'Not seated yet' : 'Room is full'}</h1>
+        <p className="m-0 text-[17px]">{seated ? 'Waiting for the host to pick teams and start.' : free ? 'There is a free seat for the next game.' : 'The host can make space for you.'}</p>
+        {/* a phone that showed up mid game asks for its seat again once setup is back */}
+        {!seated && free && <button type="button" onClick={() => window.location.reload()} className={PRIMARY}>Take a seat</button>}
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
           {snap.lobby.map((p) => <li key={p.id} className={`rounded-[10px] border-2 p-3.5 text-lg font-extrabold ${p.id === me ? 'border-[#ffb547] bg-[#3a2414]' : 'border-[#6b4a2f]'}`}>{p.name}{p.id === me ? ' (you)' : ''}</li>)}
         </ul>
@@ -72,7 +80,10 @@ export default function Screen({ me, code, snap, act, host }: ScreenProps<GameSt
   if (!player) {
     return (
       <Frame>
-        <Waiting>A game is already going. You can join the next one</Waiting>
+        <span className="fq-display text-[32px] leading-none">{GAME_NAME}</span>
+        <h1 className="fq-display m-0 text-[44px] leading-none text-[#ffb547]">Game in progress</h1>
+        <p className="m-0 text-[17px]">A game is already going in room {prettyCode(code)}. When the host goes back to setup, you can take a seat for the next game.</p>
+        <Waiting>Waiting for this game to finish</Waiting>
         {host && <button type="button" onClick={host.toSetup} className={DANGER}>End this game</button>}
       </Frame>
     )
@@ -160,7 +171,10 @@ function Scores({ game, me }: { game: GameState; me: Player }) {
           </span>
         ))}
       </div>
-      <span className="text-center text-[13px] font-extrabold tracking-[0.1em] text-[#c9b394]">FIRST TO {game.goal}</span>
+      {/* the goal, or the tie state while both teams sit level at or past it */}
+      {suddenDeath(game)
+        ? <span className="text-center text-[13px] font-extrabold tracking-[0.1em] text-[#ffb547]" data-testid="goal-line">FIRST TO {game.goal} · TIED, NEXT LEAD WINS</span>
+        : <span className="text-center text-[13px] font-extrabold tracking-[0.1em] text-[#c9b394]" data-testid="goal-line">FIRST TO {game.goal}</span>}
     </div>
   )
 }
@@ -324,6 +338,12 @@ function ResultCards({ game }: { game: GameState }) {
         {callLine && <span className="text-[16px] font-extrabold">{callLine}</span>}
         {r.extraCard && <span className="text-[16px] font-extrabold">A bullseye adds 1 card to the deck.</span>}
       </div>
+      {/* explains why a tie at the goal didn't end the game */}
+      {suddenDeath(game) && (
+        <div className="fq-pop rounded-2xl border-2 border-[#ffb547] p-3.5 text-[17px] font-extrabold leading-snug text-[#ffb547]">
+          Tied at the goal, {game.scores[0]} to {game.scores[1]}. Keep playing until one team is ahead.
+        </div>
+      )}
       {r.catchUp && (
         <div className="fq-pop rounded-2xl border-2 p-3.5 text-[17px] font-extrabold leading-snug" style={{ borderColor: TEAM_COLOR[r.team], color: TEAM_COLOR[r.team] }}>
           {team} hit the 4 and is still behind, so they go again right away. Next Tuner: {nameOf(game, nextTuner(game, r.team))}.

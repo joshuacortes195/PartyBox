@@ -131,3 +131,63 @@ test('two teams play a full turn with a private target and a left or right call'
   // no page sideways scroll on the small phone
   expect(await dee.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 })
+
+test('a tie at the goal is explained, and a phone that joins mid game gets a seat back in setup', async ({ context }) => {
+  // host plus three phones, same seats as the first test
+  const ana = await context.newPage()
+  await ana.setViewportSize({ width: 390, height: 844 })
+  await ana.goto('/games/frequency/host')
+  await ana.getByLabel('Your name').fill('Ana')
+  await ana.getByRole('button', { name: 'Take a seat' }).click()
+  const { code } = await hostData(ana)
+  // joins a phone to the room with a name
+  const join = async (name: string) => {
+    const phone = await context.newPage()
+    await phone.setViewportSize({ width: 360, height: 640 })
+    await phone.goto('/play')
+    await phone.getByLabel('Got a room code?').fill(code)
+    await phone.getByRole('button', { name: 'Join game' }).click()
+    await phone.getByLabel('Your name').fill(name)
+    await phone.getByRole('button', { name: 'Take a seat' }).click()
+    return phone
+  }
+  const ben = await join('Ben')
+  const cam = await join('Cam')
+  const dee = await join('Dee')
+  await expect(ana.getByText('4 joined')).toBeVisible()
+  await ana.getByRole('button', { name: 'Start the game' }).click()
+  await expect(ana.getByText(/Only you can see the target/)).toBeVisible()
+
+  // a fifth phone shows up mid game and gets the waiting screen
+  const eve = await join('Eve')
+  await expect(eve.getByRole('heading', { name: 'Game in progress' })).toBeVisible()
+  await expect(eve.getByText('Frequency', { exact: true })).toBeVisible()
+
+  // stack it so team 1 is 3 short of the goal and team 2 sits on it, with the needle locked 7 off the target
+  await ana.evaluate(() => {
+    const h = JSON.parse(localStorage.getItem('pb:fq:host')!)
+    Object.assign(h.game, { scores: [7, 10], phase: 'call', target: 90, needle: 97, clue: 'Warm', card: ['Cold', 'Hot'] })
+    localStorage.setItem('pb:fq:host', JSON.stringify(h))
+  })
+  await ana.reload()
+
+  // team 2 calls wrong, team 1 gets 3 and it's 10 to 10
+  await ben.getByRole('button', { name: 'Right', exact: true }).click()
+  for (const p of [ana, ben, cam, dee]) {
+    await expect(p.getByText('Tied at the goal, 10 to 10. Keep playing until one team is ahead.')).toBeVisible()
+    await expect(p.getByTestId('goal-line')).toHaveText('FIRST TO 10 · TIED, NEXT LEAD WINS')
+  }
+  // the wedge numbers sit outside the rim, past the needle tip
+  expect(await ana.locator('[data-wedge-label]').count()).toBe(5)
+
+  // the host ends the game, the late phone can take the free seat
+  await ana.getByRole('button', { name: 'Menu and host tools' }).click()
+  await ana.getByRole('button', { name: 'End game and go back to setup' }).click()
+  await ana.getByRole('button', { name: 'Yes, end this game' }).click()
+  await expect(eve.getByRole('heading', { name: 'Not seated yet' })).toBeVisible()
+  await eve.getByRole('button', { name: 'Take a seat' }).click()
+  await expect(eve.getByText("You're in")).toBeVisible()
+  await expect(ana.getByText('5 joined')).toBeVisible()
+  // everyone already seated stays seated
+  await expect(cam.getByText("You're in")).toBeVisible()
+})
