@@ -6,7 +6,7 @@ import { prettyCode } from '../../../lib/storage'
 import { useWakeLock } from '../../../lib/screen'
 import RulesDrawer from '../../../platform/RulesDrawer'
 import type { HostTools, ScreenProps } from '../../../platform/types'
-import { BOARD_SIZE, clueProblem, isGiver, maxGuesses, nameOf, other, playerById, wordsFor, wordsLeft } from '../engine'
+import { BOARD_SIZE, canPlayAgain, clueProblem, isGiver, maxGuesses, nameOf, other, playerById, wordsFor, wordsLeft } from '../engine'
 import type { Action, GameState, Kind, Player, SnEvent, Squad } from '../engine'
 import { GAME_NAME, KIND_NAME, SQUAD_NAME } from '../words'
 import { CARD_BG, CARD_FG, DANGER, KIND_FILL, PANEL, PRIMARY, SECONDARY, SQUAD_COLOR, wordStyle } from './look'
@@ -68,6 +68,15 @@ export default function Screen({ me, code, snap, act, host }: ScreenProps<GameSt
     )
   }
 
+  // the host took this phone out of the game
+  if (!player && game.gone?.some((p) => p.id === me)) {
+    return (
+      <Frame>
+        <Waiting>The host took you out of this game. You'll get a seat when the host goes back to setup</Waiting>
+      </Frame>
+    )
+  }
+
   // someone who joined after the game started
   if (!player) {
     return (
@@ -85,25 +94,56 @@ function Table({ game, me, code, act, host }: { game: GameState; me: Player; cod
   const [rules, setRules] = useState(false)
   const [menu, setMenu] = useState(false)
   const [confirm, setConfirm] = useState<null | 'again' | 'setup'>(null)
+  // host picking a player who left, then confirming
+  const [removeOpen, setRemoveOpen] = useState(false)
+  const [removing, setRemoving] = useState<string | null>(null)
   const giver = isGiver(game, me.id)
 
   // a new step (new turn, guessing starts, game over, new board) opens at the top so nobody lands half scrolled
   const step = `${game.phase}-${game.turn}-${game.words[0]}`
   useEffect(() => { window.scrollTo(0, 0) }, [step])
 
+  // closes the menu and forgets any half done choice
+  const closeMenu = () => {
+    setMenu(false)
+    setConfirm(null)
+    setRemoveOpen(false)
+    setRemoving(null)
+  }
+
   // the menu: room code, squads, and host tools on the host's phone
   const menuSheet = menu && (
-    <Sheet title={host ? 'Host tools' : 'Menu'} onClose={() => { setMenu(false); setConfirm(null) }}>
-      <div className="rounded-lg bg-[#2f3524] p-3 text-center">
-        <div className="text-xs font-bold tracking-[0.14em] text-[#c9c4ad]">ROOM CODE</div>
-        <div className="sn-head font-['Oswald',sans-serif] text-4xl font-bold tracking-[0.06em]">{prettyCode(code)}</div>
-      </div>
-      <Squads game={game} me={me.id} />
+    <Sheet title={host ? 'Host tools' : 'Menu'} onClose={closeMenu}>
+      {/* the code and squads step aside while the host picks who left, so the list starts at the top */}
+      {!removeOpen && (
+        <>
+          <div className="rounded-lg bg-[#2f3524] p-3 text-center">
+            <div className="text-xs font-bold tracking-[0.14em] text-[#c9c4ad]">ROOM CODE</div>
+            <div className="sn-head font-['Oswald',sans-serif] text-4xl font-bold tracking-[0.06em]">{prettyCode(code)}</div>
+          </div>
+          <Squads game={game} me={me.id} />
+        </>
+      )}
       {host && (
         <>
           {/* a guesser whose phone died would hold the turn up */}
           {(game.phase === 'guess' || game.phase === 'freeReveal') && <button type="button" onClick={() => { host.skip(); setMenu(false) }} className={SECONDARY}>End this turn now</button>}
-          {confirm === 'again' ? (
+          {/* takes out a player whose phone is gone, so nobody waits on them */}
+          {game.phase !== 'over' && (removeOpen ? (
+            <div className="flex flex-col gap-2 rounded-lg border-2 border-[#6b705a] p-3">
+              <span className="sn-head text-xl font-bold">Who left?</span>
+              <span className="text-[15px] text-[#c9c4ad]">A Guesser just leaves their squad. A Clue giver is replaced by the next player on that squad. If a squad has nobody left to guess, the other squad wins.</span>
+              <RemovePicker game={game} me={me.id} selected={removing} onSelect={(id) => { shieldTaps(); setRemoving(id) }} />
+              {/* confirm stays in sight at the bottom of the sheet with 12 players */}
+              <div className="sticky -bottom-7 flex flex-col gap-2 bg-[#1d2116] pb-7 pt-2">
+                {removing && <button type="button" onClick={() => { host.remove(removing); closeMenu() }} className={DANGER}>Yes, remove {nameOf(game, removing)}</button>}
+                <button type="button" onClick={() => { setRemoveOpen(false); setRemoving(null) }} className={SECONDARY}>Cancel</button>
+              </div>
+            </div>
+          ) : (
+            <button type="button" onClick={() => { shieldTaps(); setRemoveOpen(true) }} className={SECONDARY}>Remove a player who left</button>
+          ))}
+          {!canPlayAgain(game) ? null : confirm === 'again' ? (
             <button type="button" onClick={() => { act({ type: 'again' }); setMenu(false); setConfirm(null) }} className={PRIMARY}>Yes, deal a new board</button>
           ) : (
             <button type="button" onClick={() => { shieldTaps(); setConfirm('again') }} className={SECONDARY}>Play again on a new board</button>
@@ -151,6 +191,26 @@ function Table({ game, me, code, act, host }: { game: GameState; me: Player; cod
         <RulesContent />
       </RulesDrawer>
     </Frame>
+  )
+}
+
+// the host picks who left, themselves greyed out
+function RemovePicker({ game, me, selected, onSelect }: { game: GameState; me: string; selected: string | null; onSelect: (id: string) => void }) {
+  return (
+    <div className="flex flex-col gap-2">
+      {game.players.map((p) => {
+        const mine = p.id === me
+        const on = selected === p.id
+        const role = isGiver(game, p.id) ? 'Clue giver' : 'Guesser'
+        return (
+          <button key={p.id} type="button" disabled={mine} aria-pressed={on} onClick={() => onSelect(p.id)} style={mine ? { opacity: 1 } : { borderLeft: `6px solid ${SQUAD_COLOR[p.squad]}` }}
+            className={`flex min-h-[52px] items-center gap-3 rounded-lg px-4 text-left text-lg font-bold ${mine ? 'border-2 border-dashed border-[#6b705a] text-[#a6a28c]' : on ? 'border-2 border-[#f1eedf] bg-[#f1eedf] text-[#1d1a10]' : 'border-2 border-[#6b705a] bg-[#2f3524] text-[#f1eedf]'}`}>
+            <span className="min-w-0 flex-1 truncate">{p.name}{mine ? ' (you)' : ''}</span>
+            <span className="shrink-0 text-sm font-medium">{mine ? 'You' : on ? 'Selected' : `${SQUAD_NAME[p.squad].split(' ')[0]} ${role}`}</span>
+          </button>
+        )
+      })}
+    </div>
   )
 }
 
@@ -210,7 +270,7 @@ function ClueBar({ game }: { game: GameState }) {
       {game.phase === 'guess' && game.clue ? (
         <>
           <div className="min-w-0 flex-1">
-            <div className="text-[13px] text-[#c9c4ad]">Clue from {giverName}</div>
+            <div className="text-[13px] text-[#c9c4ad]">Clue from {nameOf(game, game.clue.by)}</div>
             <div className="sn-head break-words text-[26px] font-bold leading-[1.05]">{game.clue.word} {game.clue.number}</div>
           </div>
           <div className="shrink-0 text-right">
@@ -430,9 +490,14 @@ function ClueBox({ game, act }: { game: GameState; act: Act }) {
 function GameOver({ game, me, act, host }: { game: GameState; me: Player; act: Act; host?: HostTools }) {
   const w = game.winner!
   const loser = other(w)
+  // the last player the host took out, for a game that ended that way
+  const left = [...game.events].reverse().find((e) => e.k === 'left')
   const why = game.winReason === 'trap' && game.trapIndex !== null
     ? `${SQUAD_NAME[loser]} picked the Trap: ${game.words[game.trapIndex].toUpperCase()}.`
-    : `${SQUAD_NAME[w]} has all ${wordsFor(game, w)} of its words turned over.`
+    : game.winReason === 'left'
+      ? `${left ? `${nameOf(game, left.by)} left the game. ` : ''}${SQUAD_NAME[loser]} has nobody left to guess.`
+      : `${SQUAD_NAME[w]} has all ${wordsFor(game, w)} of its words turned over.`
+  const again = canPlayAgain(game)
   return (
     <>
       <section className="sn-in flex flex-col gap-1 rounded-lg p-4" style={{ background: KIND_FILL[w].bg, color: KIND_FILL[w].fg }}>
@@ -444,13 +509,15 @@ function GameOver({ game, me, act, host }: { game: GameState; me: Player; act: A
       <span className="text-sm text-[#c9c4ad]">The whole key is shown now the game is over. Ringed: the Trap.</span>
       {host ? (
         <div className="flex gap-2.5">
-          <button type="button" onClick={() => act({ type: 'again' })} className={`${PRIMARY} flex-1`}>Play again</button>
+          {again && <button type="button" onClick={() => act({ type: 'again' })} className={`${PRIMARY} flex-1`}>Play again</button>}
           <button type="button" onClick={host.toSetup} className={`${SECONDARY} min-h-14 flex-1`}>Back to setup</button>
         </div>
       ) : (
         <Waiting>Waiting for the host to start the next game</Waiting>
       )}
-      {host && <span className="text-sm text-[#c9c4ad]">Play again deals a new board and the {SQUAD_NAME[other(game.starter)]} starts. Back to setup lets you change the squads.</span>}
+      {host && (again
+        ? <span className="text-sm text-[#c9c4ad]">Play again deals a new board and the {SQUAD_NAME[other(game.starter)]} starts. Back to setup lets you change the squads.</span>
+        : <span className="text-sm text-[#c9c4ad]">Each squad needs 2 players for a new board. Go back to setup to change the squads.</span>)}
     </>
   )
 }
@@ -470,6 +537,12 @@ function toastText(game: GameState, e: SnEvent, me: string): { text: string; col
     case 'flag': return { text: `${who(e.by)} flagged the ${SQUAD_NAME[e.squad]} clue. Their turn is over.`, color: '#ffb27a' }
     case 'free': return { text: `${who(e.by)} turned over ${word(e.index)} for free.`, color: SQUAD_COLOR[e.squad] }
     case 'win': return { text: `${SQUAD_NAME[e.squad]} wins.`, color: SQUAD_COLOR[e.squad] }
+    // the host took someone out, and who gives the clues now if it was the clue giver
+    case 'left': {
+      const q = SQUAD_NAME[e.squad].split(' ')[0]
+      const next = !e.giver ? '' : e.giver === me ? ` You're the new ${q} Clue giver.` : ` ${nameOf(game, e.giver)} is the new ${q} Clue giver.`
+      return { text: `${nameOf(game, e.by)} left the game.${next}`, color: '#f1eedf' }
+    }
   }
 }
 

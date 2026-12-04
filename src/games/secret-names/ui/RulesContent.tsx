@@ -49,6 +49,7 @@ export default function RulesContent() {
       <Section id="win" step="5 · WINNING" title="All your words, or their Trap">
         <P>A squad wins as soon as all of its words are turned over, even if the other squad turned over the last one by mistake. A squad also wins if the other squad picks the Trap.</P>
         <P>When the game ends, every phone shows the whole key. The host can play again on a new board, and the other squad starts that time, or go back to setup to change the squads.</P>
+        <P>If a phone goes away for good, the host can remove that player. A new Clue giver from the same squad takes over the key if needed. A squad left with nobody to guess loses.</P>
       </Section>
     </div>
   )

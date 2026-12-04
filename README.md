@@ -87,6 +87,8 @@ How a turn works:
 
 The first squad with all its words turned over wins, even if the other squad found the last one. When it ends every phone shows the whole key with the Trap ringed, and Play again deals a new board with the other squad starting.
 
+If a phone goes away for good, the host can use Remove a player who left in the menu. A Guesser just leaves their squad. A Clue giver is replaced by the next player on that squad, who gets the key, and the turn carries on. If a squad is left with nobody to guess, the other squad wins.
+
 ## How a game runs
 
 1. The host opens PartyBox on their phone, picks a game and taps **Host game**, then types their name. It shows a 6 digit room code.
@@ -140,7 +142,7 @@ Rooms use Supabase Realtime broadcast and need no tables. The `vercel.json` rewr
 |---|---|
 | `npm run dev` | dev server |
 | `npm test` | engine and room unit tests plus a 600 game bot playtest |
-| `npm run e2e` | Playwright end to end tests: Master Master with a host and two phones (deal, private draw, penalty, undo), Bridge Command with five phones (secret roles, a vote, a private discard and enact, play again, removing a player who left), Count Up with three phones holding private hands through a level, then a mistake that deals the same level again, Frequency with two teams of two (private target, dragged needle, left or right call, reveal), Secret Names with four phones (squads, the private key, clues, guesses, a flag and the trap), and Camouflage with three phones (hold to peek, clues in order, hidden votes, the final guess). Run `npx playwright install chromium` once first |
+| `npm run e2e` | Playwright end to end tests: Master Master with a host and two phones (deal, private draw, penalty, undo), Bridge Command with five phones (secret roles, a vote, a private discard and enact, play again, removing a player who left), Count Up with three phones holding private hands through a level, then a mistake that deals the same level again, Frequency with two teams of two (private target, dragged needle, left or right call, reveal), Secret Names with four phones (squads, the private key, clues, guesses, a flag and the trap) and five phones (removing a Clue giver who left, the key moving to the next teammate), and Camouflage with three phones (hold to peek, clues in order, hidden votes, the final guess). Run `npx playwright install chromium` once first |
 | `npm run typecheck` | TypeScript check |
 | `npm run lint` | oxlint |
 | `npm run build` | production build |
