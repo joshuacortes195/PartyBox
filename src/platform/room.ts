@@ -234,6 +234,8 @@ export function usePhoneRoom(code: string, name: string | null) {
   const pending = useRef(new Map<string, { action: unknown; at: number }>())
   // when we last heard from the host, the host re-sends every 4 seconds so 10 quiet seconds means it's gone
   const lastHeard = useRef(0)
+  // when we last re-sent hello for a seat, so it's not every snapshot
+  const lastHello = useRef(0)
   const [lost, setLost] = useState(false)
 
   useEffect(() => {
@@ -271,6 +273,11 @@ export function usePhoneRoom(code: string, name: string | null) {
       // anything the host has confirmed stops being resent
       for (const aid of s.acks?.[me] ?? []) pending.current.delete(aid)
       setSnap({ ...s, mine, hasMine })
+      // back in setup without a seat (joined mid game), say hello again so the host can seat us
+      if (!s.game && !s.lobby.some((p) => p.id === me) && Date.now() - lastHello.current > 3000) {
+        lastHello.current = Date.now()
+        hello()
+      }
     }
 
     const ch = openChannel(
