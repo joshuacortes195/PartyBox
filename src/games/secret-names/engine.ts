@@ -6,7 +6,7 @@ import { WORD_BANK } from './words'
 export type Squad = 'orange' | 'teal'
 export type Kind = Squad | 'bystander' | 'trap'
 export type Phase = 'clue' | 'guess' | 'freeReveal' | 'over'
-export type WinReason = 'words' | 'trap'
+export type WinReason = 'words' | 'trap' | 'left'
 
 export interface Player { id: string; name: string; squad: Squad }
 
@@ -20,9 +20,13 @@ export type SnEvent =
   | { k: 'flag'; seq: number; squad: Squad; by: string }
   | { k: 'free'; seq: number; squad: Squad; by: string; index: number }
   | { k: 'win'; seq: number; squad: Squad; reason: WinReason }
+  // the host took out a player whose phone died, giver is the new clue giver when it was theirs
+  | { k: 'left'; seq: number; squad: Squad; by: string; giver: string | null }
 
 export interface GameState {
   players: Player[]
+  // players the host took out mid game, kept so their name still shows in the news
+  gone: Player[]
   // each squad's clue giver
   givers: Record<Squad, string>
   // the host's id, only they can start a new board
@@ -103,7 +107,7 @@ export function shuffle<T>(list: T[], seed: number): [T[], number] {
 
 export const other = (q: Squad): Squad => (q === 'orange' ? 'teal' : 'orange')
 export const playerById = (s: GameState, id: string | null | undefined) => s.players.find((p) => p.id === id)
-export const nameOf = (s: GameState, id: string | null | undefined) => playerById(s, id)?.name ?? '?'
+export const nameOf = (s: GameState, id: string | null | undefined) => (playerById(s, id) ?? s.gone?.find((p) => p.id === id))?.name ?? '?'
 export const isGiver = (s: GameState, id: string) => s.givers.orange === id || s.givers.teal === id
 export const squadOf = (s: GameState, id: string): Squad | null => playerById(s, id)?.squad ?? null
 
@@ -169,6 +173,7 @@ export function createGame({ players, givers, hostId, starter, seed }: GameConfi
   const [key, s2] = makeKey(first, s1)
   return {
     players: players.map((p) => ({ id: p.id, name: p.name, squad: p.squad })),
+    gone: [],
     givers: g,
     hostId,
     words,
@@ -226,7 +231,7 @@ export function reduce(s: GameState, a: Action, from: string): GameState {
 
   // host deals a fresh board, the other squad starts this time
   if (a.type === 'again') {
-    if (from !== s.hostId) return s
+    if (from !== s.hostId || !canPlayAgain(s)) return s
     const [r, n] = rand(s.seed)
     return createGame({ players: s.players, givers: s.givers, hostId: s.hostId, starter: other(s.starter), seed: (Math.floor(r * 4294967296) ^ n) >>> 0 })
   }
@@ -284,6 +289,34 @@ export function hostSkip(s: GameState): GameState {
   if (s.phase === 'guess') return passTurn(log(s, { k: 'end', squad: s.turn, by: s.hostId }), other(s.turn))
   if (s.phase === 'freeReveal') return passTurn(s, other(s.turn))
   return s
+}
+
+// a squad needs a clue giver and at least one guesser
+export const squadReady = (s: GameState, q: Squad) => s.players.filter((p) => p.squad === q).length >= 2
+
+// a new board only works while both squads still have 2 players
+export const canPlayAgain = (s: GameState) => squadReady(s, 'orange') && squadReady(s, 'teal')
+
+// host fix for a player whose phone died: a guesser just leaves, a clue giver is replaced by the next player on that squad
+export function hostRemove(s: GameState, id: string): GameState {
+  const p = playerById(s, id)
+  if (s.phase === 'over' || !p || id === s.hostId) return s
+  const q = p.squad
+  const wasGiver = s.givers[q] === id
+  // the next player on the same squad by seat order, wrapping round
+  let giver: string | null = null
+  if (wasGiver) {
+    const at = s.players.findIndex((x) => x.id === id)
+    const order = [...s.players.slice(at + 1), ...s.players.slice(0, at)]
+    giver = order.find((x) => x.squad === q)?.id ?? null
+  }
+  let n: GameState = { ...s, players: s.players.filter((x) => x.id !== id), gone: [...(s.gone ?? []), p] }
+  // the new clue giver takes over the key, and the free reveal if the old one had it
+  if (wasGiver) n = { ...n, givers: { ...n.givers, [q]: giver ?? '' }, flagger: n.flagger === id ? giver : n.flagger }
+  n = log(n, { k: 'left', squad: q, by: id, giver })
+  // a squad with nobody left, or only a clue giver and no guessers, can't go on, the other squad wins
+  if (!squadReady(n, q)) return win(n, other(q), 'left')
+  return n
 }
 
 // ---------- secrets ----------

@@ -2,7 +2,7 @@
 // and checks the game never breaks after every single action
 
 import { describe, expect, it } from 'vitest'
-import { BOARD_SIZE, createGame, hide, isGiver, other, reduce, wordsFor } from './engine'
+import { BOARD_SIZE, createGame, hide, hostRemove, isGiver, other, reduce, wordsFor } from './engine'
 import type { Action, GameState, Kind, Player, Squad } from './engine'
 
 // tiny seeded random for the bots themselves
@@ -70,11 +70,23 @@ function check(s: GameState) {
   else expect(s.winner).toBeNull()
   // the public copy never holds the key mid game
   if (s.phase !== 'over') expect(hide(s).pub.key).toEqual([])
+  if (s.phase !== 'over') {
+    for (const q of ['orange', 'teal'] as Squad[]) {
+      // every squad still has its clue giver seated and at least one guesser
+      expect(s.players.find((p) => p.id === s.givers[q])?.squad).toBe(q)
+      expect(s.players.filter((p) => p.squad === q).length).toBeGreaterThanOrEqual(2)
+    }
+    // only the two seated clue givers get the key
+    expect(Object.keys(hide(s).secrets).sort()).toEqual([s.givers.orange, s.givers.teal].sort())
+    // a free reveal always belongs to a seated clue giver
+    if (s.phase === 'freeReveal') expect(isGiver(s, s.flagger!)).toBe(true)
+  }
 }
 
 describe('bot playtest', () => {
   it('plays 600 full games across every player count without breaking', () => {
     const ends: Record<string, number> = {}
+    let removals = 0
     for (let seed = 1; seed <= 600; seed++) {
       const r = bot(seed)
       const n = 4 + (seed % 9)
@@ -86,6 +98,18 @@ describe('bot playtest', () => {
       // play until someone wins, with a hard cap so a stuck game fails loudly
       let steps = 0
       while (s.phase !== 'over' && steps < 500) {
+        // every third game the host now and then removes someone whose phone died
+        if (seed % 3 === 0 && r() < 0.03) {
+          const out = s.players.filter((p) => p.id !== s.hostId)
+          const gone = out[Math.floor(r() * out.length)].id
+          const next = hostRemove(s, gone)
+          expect(next, `seed ${seed} remove ${gone} was refused`).not.toBe(s)
+          expect(next.players.some((p) => p.id === gone)).toBe(false)
+          s = next
+          check(s)
+          removals++
+          if (s.phase === 'over') break
+        }
         if (r() < 0.1) for (const [from, a] of illegal(s, r)) expect(reduce(s, a, from), `seed ${seed} illegal ${JSON.stringify(a)}`).toBe(s)
         const [from, a] = nextAction(s, r)
         const next = reduce(s, a, from)
@@ -98,7 +122,8 @@ describe('bot playtest', () => {
       expect(s.phase, `seed ${seed} never finished`).toBe('over')
       ends[s.winReason!] = (ends[s.winReason!] ?? 0) + 1
     }
-    // both ways to win show up
-    expect(Object.keys(ends).sort()).toEqual(['trap', 'words'])
+    // every way to win shows up, removals included
+    expect(Object.keys(ends).sort()).toEqual(['left', 'trap', 'words'])
+    expect(removals).toBeGreaterThan(50)
   }, 120_000)
 })
