@@ -1,8 +1,21 @@
 # PartyBox
 
-Party card games for playing in person when you don't have the box. A TV or laptop is the table, and everyone plays from their own phone.
+Party games for playing in person when you don't have the box. One phone hosts and plays too, everyone else joins on their own phone with a 6 digit code, and anything secret only ever shows on the phone it belongs to.
 
-The first game is **Master Master**: draw a card on your turn (only you see it), grab Master powers you keep all game, follow the two Master Rules on the table, and own up when you mess up by drawing a penalty. Hit the penalty limit and you're out. The last two players standing win.
+Six games so far, each with its own look and rules page:
+
+| Game | Players | What it is |
+|---|---|---|
+| Master Master | 3 to 10 | Draw cards, keep Master powers, follow the rules, take penalties |
+| Bridge Command | 5 to 10 | Hidden roles on a starship: vote in a command team, find the Traitor |
+| Secret Names | 4 to 12 | Two squads, 25 words, one word clues from a Clue giver who sees the key |
+| Frequency | 2 to 12 | One player sees a target on a dial and gives a clue, the rest turn the needle |
+| Camouflage | 3 to 8 | Everyone knows the secret word except the Hider, then you vote |
+| Count Up | 2 to 4 | Play every card in order as a team, no talking, just timing |
+
+## Master Master
+
+**Master Master**: draw a card on your turn (only you see it), grab Master powers you keep all game, follow the two Master Rules on the table, and own up when you mess up by drawing a penalty. Hit the penalty limit and you're out. The last two players standing win.
 
 ## Bridge Command
 
@@ -76,24 +89,25 @@ The first squad with all its words turned over wins, even if the other squad fou
 
 ## How a game runs
 
-1. Open PartyBox on the big screen and pick **Host game**. It shows a 6 digit room code.
-2. Everyone opens `/play` on their phone, types the code and their name.
-3. The host picks the mode, the penalty limit (1 to 15), the two starting Master Rules and who goes first, then deals everyone in.
-4. On your turn, tap **Draw** on your phone. The card shows only on your phone. Tap **Done** to pass the turn.
-5. Break a rule or lose a round and you tap **Draw a penalty** yourself. Bonus cards let you swap a Master Rule, Lucky Day cards let you hand the penalty to someone else.
+1. The host opens PartyBox on their phone, picks a game and taps **Host game**, then types their name. It shows a 6 digit room code.
+2. Everyone else opens `/play` on their phone, types the code and their name.
+3. The host picks the game's settings and starts. Anyone who joins mid game gets a seat when the host goes back to setup.
+4. Every phone shows the table, and anything private (your card, your role, the key, the target, your hand) only on your own phone, behind a cover you tap or hold to see.
+5. **Rules** opens the game's rules over the game without losing your place.
 
 ## Features
 
-- Center table screen with the penalty deck, both Master Rules, the rules deck, the draw deck, whose turn it is and a scoreboard that shows everyone's Masters and personal rule
+- Every phone shows the whole table for each game, with the host's tools in a menu on the host's phone
 - Phone controller with a private card view, penalty confirm, Lucky Day and Bonus pickers, blank rule writing and a scrolling list of your Masters
 - Master Master calls hand the loser a personal rule, and blank rules get written by the caller
 - Every standard Master Rule has its own small animated picture
 - Custom rules you can add, edit, switch on/off and delete, mixed into the rules deck
-- Undo on the table screen, refresh safe host and phones, rules page reachable mid game
-- Drawn cards are encrypted per phone (ECDH key exchange + AES-GCM), so only the drawer's phone can read its card even though every phone gets the same broadcast
-- Host controls on the scoreboard to skip a stuck turn or remove a player, an End game button, and a reconnecting banner on phones when the table drops
+- Undo for Master Master, refresh safe host and phones, rules page reachable mid game in every game
+- Every player's secrets (drawn card, role, key, target, hand) are encrypted per phone (ECDH key exchange + AES-GCM), so only that phone can read them even though every phone gets the same broadcast
+- A tap shield in the turn based games ignores taps for a moment after a move, so a double tap can't hit the next screen's button
+- Host tools to skip a stuck turn (and remove a player in Master Master and Bridge Command), an End game button, and a reconnecting banner on phones when the host drops
 - Sound effects made with Web Audio (no audio files) and a sound toggle
-- The table scales up on big TVs so it reads from across the room, with a full screen button, and the TV and phones stay awake during a game
+- Phones stay awake during a game
 - Every phone action carries an id the phone resends until the table confirms it, and the table counts each id once, so taps during a reload or network blip are never lost or doubled
 - Installable on a phone home screen (web app manifest)
 - Optional magic link accounts that sync custom rules, hosting settings and saved games
@@ -105,9 +119,9 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173` for the table. Phones on the same wifi can open the network address Vite prints.
+Open `http://localhost:5173` and host a game. Phones on the same wifi can open the network address Vite prints.
 
-Without Supabase keys, rooms run over `BroadcastChannel`, so you can test with one tab as the table and other tabs as phones on the same computer.
+Without Supabase keys, rooms run over `BroadcastChannel`, so you can test with one tab as the host and other tabs as phones on the same computer.
 
 ### Supabase (real phones and accounts)
 
