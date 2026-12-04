@@ -610,7 +610,8 @@ function GameOver({ game, me, host }: { game: GameState; me: Player; host?: Host
       </ul>
       {host ? (
         <div className="flex flex-col gap-2.5">
-          <button type="button" onClick={host.playAgain} className={PRIMARY}>Play again</button>
+          {/* hidden when removals left too few players, back to setup is the way on */}
+          {host.canPlayAgain && <button type="button" onClick={host.playAgain} className={PRIMARY}>Play again</button>}
           <button type="button" onClick={host.toSetup} className={SECONDARY}>Back to setup</button>
         </div>
       ) : <Waiting>Waiting for the host to start the next game</Waiting>}

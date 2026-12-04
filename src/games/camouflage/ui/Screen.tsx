@@ -451,7 +451,8 @@ function Winner({ game, me, host }: { game: GameState; me: string; host?: HostTo
       <Reveal game={game} me={me} />
       {host ? (
         <div className="flex flex-col gap-3">
-          <button type="button" onClick={host.playAgain} className={GO}>Play again</button>
+          {/* hidden when removals left too few players, back to setup is the way on */}
+          {host.canPlayAgain && <button type="button" onClick={host.playAgain} className={GO}>Play again</button>}
           {/* back to setup ends the game, so it asks once more */}
           {leaving ? (
             <Confirm ask="End this game and go back to setup?" yes="Yes, back to setup" onYes={host.toSetup} onNo={() => setLeaving(false)} />

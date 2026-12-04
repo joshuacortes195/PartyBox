@@ -87,6 +87,14 @@ export function dropPlayer<C>(config: C, id: string): C {
   return { ...config, players: players.filter((p) => p.id !== id) }
 }
 
+// whether a saved setup can start a new game: enough players, and whatever else the game checks
+export function startable<S, A, C>(mod: GameModule<S, A, C>, config: C | null): boolean {
+  if (!config) return false
+  const players = (config as { players?: unknown[] }).players
+  if (Array.isArray(players) && players.length < mod.minPlayers) return false
+  return mod.canStart ? mod.canStart(config) : true
+}
+
 // splits a game into the public copy and everyone's secrets
 export function split<S>(mod: GameModule<S>, game: S) {
   return mod.hide ? mod.hide(game) : { pub: game, secrets: {} as Record<string, unknown> }
@@ -185,8 +193,7 @@ export function useHostRoom<S, A, C>(mod: GameModule<S, A, C>, code: string, hos
     setData((h) => {
       if (!h.lastConfig) return h
       // too few players left after removals, so back to setup instead of a game that can't start
-      const players = (h.lastConfig as { players?: unknown[] }).players
-      if (Array.isArray(players) && players.length < m.minPlayers) return { ...h, game: null, history: [] }
+      if (!startable(m, h.lastConfig)) return { ...h, game: null, history: [] }
       return { ...h, game: m.create(h.lastConfig, Date.now() >>> 0), history: [] }
     })
   }, [m])
@@ -224,7 +231,7 @@ export function useHostRoom<S, A, C>(mod: GameModule<S, A, C>, code: string, hos
   // the host only sees their own secrets on screen, same as everyone else
   const view = useMemo(() => (data.game ? viewFor(m as GameModule<S>, data.game, hostId) : null), [data.game, hostId, m])
 
-  return { ...data, view, canUndo: data.history.length > 0, start, playAgain, toSetup, undo, kick, skip, remove, join, act }
+  return { ...data, view, canUndo: data.history.length > 0, canPlayAgain: startable(m, data.lastConfig), start, playAgain, toSetup, undo, kick, skip, remove, join, act }
 }
 
 // this tab's player id, kept per tab so several tabs on one computer can each be a player

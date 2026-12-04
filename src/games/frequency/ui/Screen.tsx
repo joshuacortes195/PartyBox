@@ -216,7 +216,7 @@ function LeftNotice({ game }: { game: GameState }) {
   if (!fresh.length) return null
   return (
     <div role="status" className="fq-in flex items-center gap-3 rounded-xl border-2 border-[#ff7a6b] bg-[#3a2414] px-3.5 py-2.5" data-testid="left-notice">
-      <span className="min-w-0 flex-1 break-words text-[17px] font-extrabold text-[#ff7a6b]">{fresh.map((g) => `${g.name} left the game`).join('. ')}</span>
+      <span className="min-w-0 flex-1 break-words text-[17px] font-extrabold text-[#ff7a6b]">{fresh.map((g) => `${g.name} left the game.`).join(' ')}</span>
       <button type="button" onClick={() => setSeen(gone.length)} className={SECONDARY}>OK</button>
     </div>
   )
@@ -489,7 +489,8 @@ function GameOver({ game, me, host }: { game: GameState; me: Player; host?: Host
       </section>
       {host ? (
         <div className="flex flex-col gap-2">
-          <button type="button" onClick={host.playAgain} className={PRIMARY}>Play again</button>
+          {/* hidden when removals left too few players, back to setup is the way on */}
+          {host.canPlayAgain && <button type="button" onClick={host.playAgain} className={PRIMARY}>Play again</button>}
           <button type="button" onClick={host.toSetup} className={SECONDARY}>Back to setup</button>
         </div>
       ) : <Waiting>Waiting for the host to start the next game</Waiting>}

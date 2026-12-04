@@ -34,6 +34,6 @@ function HostRoom({ bundle }: { bundle: GameBundle }) {
   if (!room.game) return <Setup code={code} me={me} lobby={room.lobby} kick={room.kick} onStart={room.start} />
 
   // the host sees the same screen as everyone, plus the host tools
-  const host = { canUndo: room.canUndo, undo: room.undo, skip: room.skip, remove: room.remove, playAgain: room.playAgain, toSetup: room.toSetup }
+  const host = { canUndo: room.canUndo, undo: room.undo, skip: room.skip, remove: room.remove, playAgain: room.playAgain, canPlayAgain: room.canPlayAgain, toSetup: room.toSetup }
   return <Screen me={me} code={code} snap={{ code, lobby: room.lobby, game: room.view }} act={shielded(mod.tapShield, room.act)} host={host} />
 }

@@ -1,7 +1,7 @@
 // tests for the shared room: secrets per player, the host's own view, and moves checked by the game
 
 import { describe, expect, it } from 'vitest'
-import { applyMsg, dropPlayer, split, viewFor } from './room'
+import { applyMsg, dropPlayer, split, startable, viewFor } from './room'
 import type { HostData } from './room'
 import type { GameModule } from './types'
 
@@ -57,5 +57,13 @@ describe('shared room', () => {
     expect(dropPlayer({ players: [{ id: 'a' }, { id: 'b' }], goal: 5 }, 'a')).toEqual({ players: [{ id: 'b' }], goal: 5 })
     expect(dropPlayer(null, 'a')).toBe(null)
     expect(dropPlayer({ ids: ['a'] }, 'a')).toEqual({ ids: ['a'] })
+  })
+
+  it('only lets a saved setup start again with enough players and whatever the game checks', () => {
+    const game = { ...toy, minPlayers: 2, canStart: (c: { ids: string[]; ok?: boolean }) => c.ok !== false }
+    expect(startable(game, null)).toBe(false)
+    expect(startable(game, { ids: [], players: [{ id: 'a' }] } as never)).toBe(false)
+    expect(startable(game, { ids: [], players: [{ id: 'a' }, { id: 'b' }] } as never)).toBe(true)
+    expect(startable(game, { ids: [], ok: false })).toBe(false)
   })
 })

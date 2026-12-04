@@ -20,6 +20,8 @@ export interface GameModule<S = any, A = any, C = any> {
   hide?: (state: S) => { pub: S; secrets: Record<string, unknown> }
   // puts one player's private part back into the public copy on their phone
   reveal?: (pub: S, mine: unknown, me: string) => S
+  // whether a saved setup can start again (play again), defaults to checking the player count
+  canStart?: (config: C) => boolean
   // whether the host gets an undo button (off for games where undo would leak secrets)
   undo?: boolean
   // ignore taps for a moment after each move, so a double tap can't hit the next screen's button
@@ -36,6 +38,8 @@ export interface HostTools {
   skip: () => void
   remove: (id: string) => void
   playAgain: () => void
+  // false when removals left too few players for the same setup, so screens can hide play again
+  canPlayAgain: boolean
   toSetup: () => void
 }
 
