@@ -28,6 +28,9 @@
 /* the cover swings open and shut over the target */
 .fq-cover { transition: transform .9s cubic-bezier(.65, 0, .25, 1) }
 
+/* the wedge numbers fade in once the cover has swung most of the way */
+.fq-labels { transition: opacity .3s ease .6s }
+
 /* the needle eases between updates from teammates */
 .fq-needle { transition: transform .12s linear }
 
@@ -41,5 +44,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .fq-in, .fq-pop { animation: none }
-  .fq-cover, .fq-needle { transition: none }
+  .fq-cover, .fq-needle, .fq-labels { transition: none }
 }

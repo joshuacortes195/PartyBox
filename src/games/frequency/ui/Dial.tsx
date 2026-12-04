@@ -17,8 +17,11 @@ function slice(a1: number, a2: number, r = R - 2) {
   return `M${CX} ${CY} L${x1} ${y1} A${r} ${r} 0 0 1 ${x2} ${y2} Z`
 }
 
-// the five wedges around the target with their points and colors
-const SPEC: [number, string, string][] = [[2, '#7d4a1c', '#f5e6cf'], [3, '#c77a22', '#120b06'], [4, '#ffb547', '#120b06'], [3, '#c77a22', '#120b06'], [2, '#7d4a1c', '#f5e6cf']]
+// the five wedges around the target with their points, wedge color and label color
+const SPEC: [number, string, string][] = [[2, '#7d4a1c', '#d9b48a'], [3, '#c77a22', '#e89a3c'], [4, '#ffb547', '#ffb547'], [3, '#c77a22', '#e89a3c'], [2, '#7d4a1c', '#d9b48a']]
+
+// wedge numbers sit just outside the rim, past the needle tip so the needle never covers them
+const LABEL_R = 161
 
 // amber tick marks every 10 degrees, longer every 30
 const TICKS = Array.from({ length: 19 }, (_, i) => {
@@ -96,8 +99,9 @@ export default function Dial({ needle, target, open, left, right, onDrag, label 
     const a1 = target + (i - 2.5) * WEDGE
     const a2 = a1 + WEDGE
     const mid = (a1 + a2) / 2
-    const [tx, ty] = pt(mid, 104)
-    return { pts, fill, ink, d: slice(Math.max(0, a1), Math.min(180, a2)), show: a2 > 0 && a1 < 180, label: mid >= 2 && mid <= 178, tx, ty }
+    const [tx, ty] = pt(mid, LABEL_R)
+    // a wedge whose middle is off the dial gets no number, so the rest stay one wedge apart and never stack
+    return { pts, fill, ink, d: slice(Math.max(0, a1), Math.min(180, a2)), show: a2 > 0 && a1 < 180, label: mid >= 1 && mid <= 179, tx, ty }
   }).filter((w) => w.show)
 
   return (
@@ -128,13 +132,16 @@ export default function Dial({ needle, target, open, left, right, onDrag, label 
         <g clipPath={`url(#${clip})`}>
           {/* scoring wedges with their points */}
           {wedges.map((w, i) => <path key={i} d={w.d} fill={w.fill} data-wedge={w.pts} />)}
-          {wedges.map((w, i) => w.label && <text key={i} x={w.tx} y={w.ty + 6} textAnchor="middle" fontFamily="Bebas Neue, sans-serif" fontSize="17" fill={w.ink}>{w.pts}</text>)}
           {/* the cover, swings clockwise down and out of sight when it opens */}
           <g className="fq-cover" style={{ transform: `rotate(${open ? 180 : 0}deg)`, transformOrigin: `${CX}px ${CY}px` }} data-cover={open ? 'open' : 'closed'}>
             <path d={`M${CX - R + 1} ${CY} A${R - 1} ${R - 1} 0 0 1 ${CX + R - 1} ${CY} Z`} fill="#2a190d" stroke="#6b4a2f" strokeWidth="2" />
             {/* speaker grille rings on the cover */}
             {[40, 64, 88, 112].map((r) => <path key={r} d={`M${CX - r} ${CY} A${r} ${r} 0 0 1 ${CX + r} ${CY}`} fill="none" stroke="#4a2e18" strokeWidth="6" />)}
           </g>
+        </g>
+        {/* wedge numbers around the outside of the rim, they fade in once the cover is out of the way */}
+        <g className="fq-labels" style={{ opacity: open ? 1 : 0 }} aria-hidden="true">
+          {wedges.map((w, i) => w.label && <text key={i} x={w.tx} y={w.ty} textAnchor="middle" dominantBaseline="central" fontFamily="Bebas Neue, sans-serif" fontSize="17" fill={w.ink} data-wedge-label={w.pts}>{w.pts}</text>)}
         </g>
         {/* amber ticks over everything */}
         {TICKS.map((t, i) => <line key={i} x1={t.x1} y1={t.y1} x2={t.x2} y2={t.y2} stroke="#ffb547" strokeWidth="2" />)}
