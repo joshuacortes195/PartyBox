@@ -82,7 +82,7 @@ export default function Screen({ me, code, snap, act, host }: ScreenProps<GameSt
       <Frame>
         <span className="fq-display text-[32px] leading-none">{GAME_NAME}</span>
         <h1 className="fq-display m-0 text-[44px] leading-none text-[#ffb547]">Game in progress</h1>
-        <p className="m-0 text-[17px]">A game is already going in room {prettyCode(code)}. When the host goes back to setup, you can take a seat for the next game.</p>
+        <p className="m-0 text-[17px]">A game is already going in room {prettyCode(code)}. You'll get a seat when the host goes back to setup.</p>
         <Waiting>Waiting for this game to finish</Waiting>
         {host && <button type="button" onClick={host.toSetup} className={DANGER}>End this game</button>}
       </Frame>

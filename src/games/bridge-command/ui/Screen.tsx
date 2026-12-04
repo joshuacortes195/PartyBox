@@ -143,7 +143,7 @@ export default function Screen({ me, code, snap, act, host }: ScreenProps<GameSt
   if (!player) {
     return (
       <Frame>
-        <Waiting>A game is already going. You can join the next one</Waiting>
+        <Waiting>A game is already going. You'll get a seat when the host goes back to setup</Waiting>
         {host && <button type="button" onClick={host.toSetup} className={DANGER}>End this game</button>}
       </Frame>
     )

@@ -24,10 +24,12 @@ export default function Phone({ me, code, snap, act, host }: ScreenProps<GameSta
   // in the lobby before the host starts
   if (!game) {
     const seated = snap.lobby.some((p) => p.id === me)
+    // no seat yet: either the room is full or the seat is on its way
+    const full = snap.lobby.length >= 4
     return (
       <Space>
-        <h1 className="m-0 text-4xl font-extrabold">{seated ? "You're in" : 'Room is full'}</h1>
-        <p className="m-0 text-lg text-[#b9c4e8]">{seated ? 'Waiting for the host to start level 1.' : 'Count Up seats 4 at most.'}</p>
+        <h1 className="m-0 text-4xl font-extrabold">{seated ? "You're in" : full ? 'Room is full' : 'Getting you a seat'}</h1>
+        <p className="m-0 text-lg text-[#b9c4e8]">{seated ? 'Waiting for the host to start level 1.' : full ? 'Count Up seats 4 at most.' : 'One moment.'}</p>
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
           {snap.lobby.map((p) => <li key={p.id} className={`anim-rise rounded-xl p-3.5 text-lg font-bold ${p.id === me ? 'bg-[#9db8ff] text-[#050816]' : 'bg-[#0e1430]'}`}>{p.name}{p.id === me ? ' (you)' : ''}</li>)}
         </ul>
@@ -39,7 +41,8 @@ export default function Phone({ me, code, snap, act, host }: ScreenProps<GameSta
   if (!player) {
     return (
       <Space>
-        <Waiting text="A game is already going. You can join the next one." />
+        <h1 className="m-0 text-4xl font-extrabold">Count Up</h1>
+        <Waiting text="A game is already going. You'll get a seat when the host goes back to setup." />
         {host && <button type="button" onClick={host.toSetup} className="min-h-12 rounded-full bg-[#ff7a90] text-lg font-extrabold text-[#050816]">End this game</button>}
       </Space>
     )

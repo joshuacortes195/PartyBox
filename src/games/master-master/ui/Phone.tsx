@@ -93,7 +93,7 @@ export default function Phone({ me, code, snap, act, host }: Props) {
   if (!player) {
     return (
       <Frame>
-        <Waiting text="A game is already going. You can join the next one." />
+        <Waiting text="A game is already going. You'll get a seat when the host goes back to setup." />
         {/* a host left out of an old game can still end it */}
         {host && <button type="button" onClick={host.toSetup} className="rounded-[14px] bg-berry p-4 text-lg font-extrabold text-paper">End this game</button>}
       </Frame>
