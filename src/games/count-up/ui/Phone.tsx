@@ -1,6 +1,6 @@
 // every player's phone, the host's included: focus, the pile, your hand, mistakes and the end
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { prettyCode } from '../../../lib/storage'
 import { useSoundOn, useSoundOnChange } from '../../../lib/sound'
@@ -15,6 +15,9 @@ import { Panel, Space } from './Space'
 export default function Phone({ me, code, snap, act, host }: ScreenProps<GameState, Action>) {
   const game = snap?.game ?? null
   const player = game ? playerById(game, me) : undefined
+  // jumps back to the top whenever the screen changes (lobby, focus, play, the end)
+  const phase = !snap ? 'wait' : !game ? 'lobby' : game.phase
+  useEffect(() => { window.scrollTo(0, 0) }, [phase])
 
   // still waiting on the host
   if (!snap) return <Space><Waiting text={`Connecting to room ${prettyCode(code)}`} /></Space>
@@ -28,7 +31,7 @@ export default function Phone({ me, code, snap, act, host }: ScreenProps<GameSta
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
           {snap.lobby.map((p) => <li key={p.id} className={`anim-rise rounded-xl p-3.5 text-lg font-bold ${p.id === me ? 'bg-[#9db8ff] text-[#050816]' : 'bg-[#0e1430]'}`}>{p.name}{p.id === me ? ' (you)' : ''}</li>)}
         </ul>
-        <Link to="/" className="mt-auto text-center font-bold">Leave</Link>
+        <Link to="/" className="mt-auto flex min-h-11 items-center justify-center font-bold">Leave</Link>
       </Space>
     )
   }
@@ -54,10 +57,10 @@ const Waiting = ({ text }: { text: string }) => (
 // the three numbers at the top of every game screen
 const Stats = ({ game }: { game: GameState }) => (
   <div className="flex gap-2">
-    {[['Level', `${game.level} / ${game.lastLevel}`], ['Tries this level', game.levelMistakes + 1], ['Mistakes', game.mistakes]].map(([k, v]) => (
-      <Panel key={k} className="flex-1 px-2.5 py-2">
-        <div className="text-xs text-[#9db8ff]">{k}</div>
-        <div key={String(v)} className="anim-pop text-2xl font-extrabold">{v}</div>
+    {[['Level', `${game.level} / ${game.lastLevel}`], ['Try', game.levelMistakes + 1], ['Mistakes', game.mistakes]].map(([k, v]) => (
+      <Panel key={k} className={`${k === 'Level' ? 'flex-[1.4]' : 'flex-1'} min-w-0 px-2.5 py-2`}>
+        <div className="whitespace-nowrap text-xs text-[#9db8ff]">{k}</div>
+        <div key={String(v)} className="anim-pop whitespace-nowrap text-2xl font-extrabold">{v}</div>
       </Panel>
     ))}
   </div>
@@ -84,7 +87,7 @@ function LowerList({ game, lower, me }: { game: GameState; lower: Held[]; me: st
 }
 
 // your cards behind a cover, so a neighbour glancing over doesn't see them
-function Hand({ me, shown, setShown, canPlay, onPlay, paused }: { me: Player; shown: boolean; setShown: (v: boolean) => void; canPlay: boolean; onPlay?: (card: number) => void; paused?: string }) {
+function Hand({ me, shown, setShown, canPlay, onPlay, paused, held }: { me: Player; shown: boolean; setShown: (v: boolean) => void; canPlay: boolean; onPlay?: (card: number) => void; paused?: string; held?: boolean }) {
   if (!me.hand.length) return <Panel className="p-4 text-center text-[#b9c4e8]">You have no cards left. Wait for the others.</Panel>
   if (!shown) {
     return (
@@ -104,22 +107,32 @@ function Hand({ me, shown, setShown, canPlay, onPlay, paused }: { me: Player; sh
       <div className="flex gap-2">
         {/* only the lowest card can be played */}
         {canPlay && onPlay ? (
-          <button key={low} type="button" onClick={() => onPlay(low)} aria-label={`Play ${low}`} className="cu-card cu-land flex min-h-[130px] flex-[1.6] flex-col items-center justify-center gap-0.5 rounded-xl bg-[#9db8ff] text-[52px] font-extrabold leading-none text-[#050816]">
-            {low}<span className="text-sm font-bold">Tap to play</span>
+          <button key={low} type="button" onClick={() => onPlay(low)} aria-label={`Play ${low}`} className={`cu-card cu-land flex h-[130px] w-[42%] shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl bg-[#9db8ff] text-[52px] font-extrabold leading-none text-[#050816] transition-transform active:scale-95 ${held ? 'scale-95 opacity-75' : ''}`}>
+            {low}<span className="text-sm font-bold">{held ? 'Tap again' : 'Tap to play'}</span>
           </button>
         ) : (
-          <div className="flex min-h-[130px] flex-[1.6] flex-col items-center justify-center gap-0.5 rounded-xl border-2 border-[#9db8ff] text-[52px] font-extrabold leading-none">
+          <div className="flex h-[130px] w-[42%] shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl border-2 border-[#9db8ff] text-[52px] font-extrabold leading-none">
             <span>{low}</span>{paused && <span className="px-2 text-center text-xs font-bold text-[#b9c4e8]">{paused}</span>}
           </div>
         )}
-        {/* the rest, greyed out, a few at a time so they fit */}
-        <div className="flex min-w-0 flex-[2] flex-wrap content-start gap-1.5">
-          {rest.map((c) => <span key={c} className="flex h-[62px] min-w-[52px] flex-1 items-center justify-center rounded-lg border border-[#3b4a7a] text-2xl font-extrabold text-[#8592bf]">{c}</span>)}
-        </div>
+        {/* the rest, greyed out, in one row that scrolls sideways so the hand never grows taller */}
+        {rest.length > 0 && (
+          <div className="flex h-[130px] min-w-0 flex-1 flex-col gap-1">
+            <span className="text-xs text-[#9db8ff]">Then {rest.length} more{rest.length > 3 ? ', swipe to see' : ''}</span>
+            <div className="flex min-h-0 flex-1 gap-1.5 overflow-x-auto overscroll-x-contain">
+              {rest.map((c) => <span key={c} className="flex min-w-[52px] shrink-0 items-center justify-center rounded-lg border border-[#3b4a7a] text-2xl font-extrabold text-[#8592bf]">{c}</span>)}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )
 }
+
+// how long after a play a second tap counts as a double tap
+const TAP_GAP = 250
+// how long the host's own plays wait, about what a phone's play takes to reach the host
+const HOST_DELAY = 150
 
 function Table({ game, me, code, act, host }: { game: GameState; me: Player; code: string; act: (a: Action) => void; host?: HostTools }) {
   const [rules, setRules] = useState(false)
@@ -129,6 +142,8 @@ function Table({ game, me, code, act, host }: { game: GameState; me: Player; cod
   const [soundOn, setSoundOn] = useSoundOn()
   // when this phone last played, so a double tap doesn't throw a second card
   const lastTap = useRef(0)
+  // true for a moment after a tap got ignored, so the card looks pressed instead of dead
+  const [held, setHeld] = useState(false)
   const over = game.phase === 'won'
 
   // keep the screen on while the game runs
@@ -141,9 +156,17 @@ function Table({ game, me, code, act, host }: { game: GameState; me: Player; cod
   // plays your lowest card, ignoring a second tap right after the first
   const playCard = (card: number) => {
     const now = Date.now()
-    if (now - lastTap.current < 450) return
+    const since = now - lastTap.current
+    // too soon after the last play, show it pressed until a new tap would count
+    if (since < TAP_GAP) {
+      setHeld(true)
+      setTimeout(() => setHeld(false), TAP_GAP - since)
+      return
+    }
     lastTap.current = now
-    act({ type: 'play', card })
+    // the host's taps would skip the network, so they wait about a phone round trip to keep near ties fair
+    if (host) setTimeout(() => act({ type: 'play', card }), HOST_DELAY)
+    else act({ type: 'play', card })
   }
 
   // top bar with the rules and menu buttons
@@ -240,8 +263,7 @@ function Table({ game, me, code, act, host }: { game: GameState; me: Player; cod
           </div>
         )}
         <div className="flex flex-1 flex-col items-center justify-center gap-4 py-2">
-          <span className="text-center text-lg font-bold">{fresh ? `You each get ${game.level} card${game.level === 1 ? '' : 's'}. Look at yours, breathe, then tap when you're focused.` : game.pile.length ? `The pile is at ${game.pile[game.pile.length - 1]}. Tap when you're focused to carry on.` : "Nothing is on the pile yet. Tap when you're focused to carry on."}</span>
-          <button type="button" disabled={ready} aria-pressed={ready} onClick={() => act({ type: 'focus' })} className="cu-focus h-[200px] w-[200px] shrink-0 rounded-full border-0 text-[26px] font-extrabold text-white">{ready ? 'Focused' : "I'm focused"}</button>
+          <span className="text-center text-lg font-bold leading-snug">{fresh ? `You each get ${game.level} card${game.level === 1 ? '' : 's'}. Look at yours, breathe, then tap when you're focused.` : game.pile.length ? `The pile is at ${game.pile[game.pile.length - 1]}. Tap when you're focused to carry on.` : "Nothing is on the pile yet. Tap when you're focused to carry on."}</span>
           {/* who has tapped so far */}
           <div className="flex flex-wrap justify-center gap-2.5">
             {game.players.map((p) => {
@@ -255,9 +277,13 @@ function Table({ game, me, code, act, host }: { game: GameState; me: Player; cod
               )
             })}
           </div>
-          <span className="text-center text-sm text-[#b9c4e8]">{game.focused.length} of {game.players.length} focused. Play starts when everyone is.</span>
         </div>
         <Hand me={me} shown={shown} setShown={setShown} canPlay={false} paused="Wait for everyone to focus" />
+        {/* the focus button docked at the bottom so a long mistake box never pushes it off screen */}
+        <div className="sticky bottom-0 z-10 -mx-4 -mb-5 mt-auto flex flex-col gap-2 bg-gradient-to-t from-[#050816] from-70% to-transparent px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-5">
+          <button type="button" disabled={ready} aria-pressed={ready} onClick={() => act({ type: 'focus' })} className="cu-focus cu-dock min-h-[64px] w-full rounded-full border-0 text-2xl font-extrabold text-white">{ready ? 'Focused' : "I'm focused"}</button>
+          <span className="text-center text-sm text-[#b9c4e8]">{game.focused.length} of {game.players.length} focused. Play starts when everyone is.</span>
+        </div>
         {overlays}
       </Space>
     )
@@ -273,11 +299,12 @@ function Table({ game, me, code, act, host }: { game: GameState; me: Player; cod
       {/* the pile, the last card played and who played it */}
       <div className="flex flex-1 flex-col items-center justify-center gap-2">
         <span className="text-sm text-[#b9c4e8]">{game.lastPlay ? `Last played, by ${nameOf(game, game.lastPlay.playerId, me.id)}` : 'Nothing played yet'}</span>
-        <div className="relative flex h-[190px] w-[190px] items-center justify-center">
-          <svg className="cu-ring absolute inset-0" width="190" height="190" viewBox="0 0 260 260" aria-hidden="true">
+        {/* the ring shrinks on short screens so your hand still fits below it */}
+        <div className="relative flex h-[190px] w-[190px] items-center justify-center [@media(max-height:700px)]:h-[150px] [@media(max-height:700px)]:w-[150px]">
+          <svg className="cu-ring absolute inset-0 h-full w-full" viewBox="0 0 260 260" aria-hidden="true">
             <circle cx="130" cy="130" r="118" fill="none" stroke="#9db8ff" strokeWidth="10" strokeDasharray="640 100" strokeLinecap="round" opacity="0.9" />
           </svg>
-          <span key={top ?? 'none'} aria-label={top ? `Pile ${top}` : 'Pile empty'} className="cu-land relative text-[88px] font-extrabold leading-none">{top ?? '0'}</span>
+          <span key={top ?? 'none'} aria-label={top ? `Pile ${top}` : 'Pile empty'} className="cu-land relative text-[88px] font-extrabold leading-none [@media(max-height:700px)]:text-[72px]">{top ?? '0'}</span>
         </div>
         <span className="text-sm text-[#b9c4e8]">{game.pile.length} card{game.pile.length === 1 ? '' : 's'} played this level</span>
       </div>
@@ -285,7 +312,7 @@ function Table({ game, me, code, act, host }: { game: GameState; me: Player; cod
       <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-[15px]">
         {others.map((p) => <span key={p.id}><b>{p.name}</b> holds {p.count}</span>)}
       </div>
-      <Hand me={me} shown={shown} setShown={setShown} canPlay onPlay={playCard} />
+      <Hand me={me} shown={shown} setShown={setShown} canPlay onPlay={playCard} held={held} />
       {overlays}
     </Space>
   )

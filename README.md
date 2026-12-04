@@ -40,7 +40,7 @@ The secret word and who the Hider is never go into the public copy of the game u
 - There are no turns. You can only play your lowest card, and only your own phone shows your hand.
 - Play a card while someone still holds a lower one and it's a mistake. Everyone sees who played what and which lower cards were still out and who held them, then the same level is dealt again with fresh cards and everyone refocuses. Levels already cleared are never lost and there's no way to lose.
 - The top of every screen shows the level, the tries on this level and the team's total mistakes. Clear the last level and you all win, and the end screen shows how many mistakes it took.
-- The host's phone applies moves in the order they arrive. A play says which card the phone meant, so two taps landing at once never play a card twice or play a card from a hand that was already re-dealt.
+- The host's phone applies moves in the order they arrive. A play says which card the phone meant, so two taps landing at once never play a card twice or play a card from a hand that was already re-dealt. The host's own plays wait about 150 ms before they apply, roughly what a phone's play takes to arrive, so the host gets no head start in a near tie.
 
 ## Frequency
 

@@ -108,9 +108,9 @@ test('three phones hold private hands, clear a level, and a mistake deals the sa
   expect(new Set(fresh).size).toBe(6)
 
   // the public counters up top: tries this level and total mistakes
-  await expect(ben.getByText('Tries this level')).toBeVisible()
+  await expect(ben.getByText('Try', { exact: true })).toBeVisible()
   await expect(ben.getByText('Mistakes', { exact: true })).toBeVisible()
-  expect(await ben.evaluate(() => document.body.innerText)).toMatch(/Tries this level\s+2\s+Mistakes\s+1/)
+  expect(await ben.evaluate(() => document.body.innerText)).toMatch(/Try\s+2\s+Mistakes\s+1/)
 
   // everyone refocuses, the mistake box goes away and the new hands stay private
   for (const p of all) await p.getByRole('button', { name: "I'm focused" }).click()
@@ -129,8 +129,8 @@ test('three phones hold private hands, clear a level, and a mistake deals the sa
   let prev = ''
   for (const { name, card } of order) {
     const page = byName[name as keyof typeof byName]
-    // the phone ignores a second tap inside 450ms, so wait a beat when the same player goes twice
-    if (name === prev) await page.waitForTimeout(500)
+    // the phone ignores a second tap inside 250ms, so wait a beat when the same player goes twice
+    if (name === prev) await page.waitForTimeout(300)
     prev = name
     await page.getByRole('button', { name: `Play ${card}` }).click()
     if (card !== order[order.length - 1].card) await expect(ana.getByLabel(`Pile ${card}`)).toBeVisible()

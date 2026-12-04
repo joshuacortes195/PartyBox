@@ -20,7 +20,7 @@ export default function Setup({ code, me, lobby, kick, onStart }: SetupProps<Gam
     <Space>
       {/* title and a way home */}
       <header className="flex flex-col gap-1">
-        <Link to="/" className="font-bold no-underline">Back to PartyBox</Link>
+        <Link to="/" className="flex min-h-11 items-center self-start font-bold no-underline">Back to PartyBox</Link>
         <h1 className="m-0 text-4xl font-extrabold">Count Up</h1>
         <p className="m-0 text-[15px] text-[#b9c4e8]">Play every card in order, lowest first, without saying a word.</p>
       </header>
@@ -52,13 +52,12 @@ export default function Setup({ code, me, lobby, kick, onStart }: SetupProps<Gam
 
       {/* what this many players get */}
       <h2 className="m-0 text-xl font-extrabold">With {size} players</h2>
-      <Panel className="-mt-1 flex gap-2 p-3">
-        {[['Levels', plan.levels], ['Cards each on the last level', plan.levels]].map(([k, v]) => (
-          <div key={k} className="flex-1 rounded-lg bg-[#050816]/50 px-2.5 py-2">
-            <div className="text-xs text-[#9db8ff]">{k}</div>
-            <div className="text-2xl font-extrabold">{v}</div>
-          </div>
-        ))}
+      <Panel className="-mt-1 flex items-center gap-3 p-3">
+        <div className="rounded-lg bg-[#050816]/50 px-3.5 py-2 text-center">
+          <div className="text-3xl font-extrabold leading-none">{plan.levels}</div>
+          <div className="text-xs text-[#9db8ff]">levels</div>
+        </div>
+        <p className="m-0 text-[15px] font-bold leading-snug">Level 1 deals 1 card each, level 2 deals 2, and so on up to {plan.levels} cards each on the last level.</p>
       </Panel>
       <p className="m-0 text-sm text-[#b9c4e8]">2 players: 12 levels. 3 players: 10 levels. 4 players: 8 levels. A mistake deals the same level again, so you never lose progress. Clear the last level to win.</p>
 

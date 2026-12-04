@@ -30,6 +30,14 @@
   50% { box-shadow: 0 0 0 14px rgba(157, 184, 255, 0.2), 0 0 0 30px rgba(157, 184, 255, 0.08), 0 0 60px rgba(157, 184, 255, 0.35); }
 }
 
+/* the docked focus pill gets a tighter glow so it fits the bottom bar */
+.cu-dock, .cu-dock:disabled { animation-name: cu-breathe-dock; box-shadow: 0 0 0 4px rgba(157, 184, 255, 0.15); }
+.cu-dock:disabled { animation: none; }
+@keyframes cu-breathe-dock {
+  0%, 100% { box-shadow: 0 0 0 4px rgba(157, 184, 255, 0.15); }
+  50% { box-shadow: 0 0 0 6px rgba(157, 184, 255, 0.2), 0 0 28px rgba(157, 184, 255, 0.4); }
+}
+
 /* the glow ring around the pile number */
 .cu-ring { filter: drop-shadow(0 0 12px rgba(157, 184, 255, 0.55)); }
 
