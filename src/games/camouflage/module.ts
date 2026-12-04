@@ -1,7 +1,7 @@
 // plugs camouflage into the platform: how a game starts, who can make which move, and what stays private
 
 import type { GameModule } from '../../platform/types'
-import { MAX_PLAYERS, MIN_PLAYERS, createGame, hide, hostSkip, reduce, reveal } from './engine'
+import { MAX_PLAYERS, MIN_PLAYERS, createGame, hide, hostRemove, hostSkip, reduce, reveal } from './engine'
 import type { Action, GameConfig, GameState } from './engine'
 
 export const camouflage: GameModule<GameState, Action, Omit<GameConfig, 'seed'>> = {
@@ -19,4 +19,6 @@ export const camouflage: GameModule<GameState, Action, Omit<GameConfig, 'seed'>>
   // a double tap can't land on the next screen's button
   tapShield: true,
   hostSkip,
+  // takes out a player whose phone died, so nobody waits on them
+  hostRemove,
 }
