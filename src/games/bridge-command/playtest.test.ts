@@ -2,7 +2,7 @@
 // and checks the game never breaks after every single action
 
 import { describe, expect, it } from 'vitest'
-import { DECK_CREW, DECK_MUTINY, createGame, hide, ineligibleReason, living, reduce, vetoUnlocked } from './engine'
+import { DECK_CREW, DECK_MUTINY, createGame, hide, hostRemove, ineligibleReason, living, reduce, vetoUnlocked } from './engine'
 import type { Action, GameState } from './engine'
 
 // tiny seeded random for the bots themselves
@@ -45,7 +45,7 @@ function nextAction(s: GameState, r: () => number): [string, Action] {
 }
 
 // everything that must always be true mid game
-function check(s: GameState, n: number) {
+function check(s: GameState, n: number, removed: number) {
   // all 17 directives are somewhere, 6 crew and 11 mutiny
   const all = [...s.draw, ...s.discard, ...s.hand]
   expect(all.length + s.crew + s.mutiny).toBe(17)
@@ -60,8 +60,8 @@ function check(s: GameState, n: number) {
   // only living players have voted
   for (const id of Object.keys(s.votes)) expect(s.players.find((p) => p.id === id)!.ejected).toBe(false)
   // the captain is always aboard, and enough players stay aboard to play
-  expect(s.players.find((p) => p.id === s.captainId)!.ejected).toBe(false)
-  expect(living(s).length).toBeGreaterThanOrEqual(n - 2)
+  if (s.phase !== 'over') expect(s.players.find((p) => p.id === s.captainId)!.ejected).toBe(false)
+  if (s.phase !== 'over') expect(living(s).length).toBeGreaterThanOrEqual(Math.max(3, n - 2 - removed))
   // outside of a hand there are always 3 to draw while the game is on
   if (!['discard', 'enact', 'veto', 'over'].includes(s.phase)) expect(s.draw.length).toBeGreaterThanOrEqual(3)
   // the public copy never holds the traitor's or mutineers' names
@@ -78,19 +78,32 @@ describe('bot playtest', () => {
 
       // play until someone wins, with a hard cap so a stuck game fails loudly
       let steps = 0
+      let removed = 0
+      // every 7th game the host sometimes takes out a player who left
+      const leavers = seed % 7 === 0
       while (s.phase !== 'over' && steps < 3000) {
-        const [from, a] = nextAction(s, r)
-        const next = reduce(s, a, from)
-        expect(next, `seed ${seed} step ${steps} ${JSON.stringify(a)} was refused`).not.toBe(s)
-        s = next
-        check(s, n)
+        if (leavers && r() < 0.03) {
+          const gone = living(s)[Math.floor(r() * living(s).length)].id
+          const next = hostRemove(s, gone)
+          expect(next, `seed ${seed} step ${steps} remove ${gone} was refused`).not.toBe(s)
+          s = next
+          removed++
+        } else {
+          const [from, a] = nextAction(s, r)
+          const next = reduce(s, a, from)
+          expect(next, `seed ${seed} step ${steps} ${JSON.stringify(a)} was refused`).not.toBe(s)
+          s = next
+        }
+        check(s, n, removed)
         steps++
       }
+      // only a game where someone left can end with nobody winning
+      if (!leavers) expect(s.winner).not.toBe(null)
 
       expect(s.phase, `seed ${seed} never finished`).toBe('over')
       ends[s.winReason!] = (ends[s.winReason!] ?? 0) + 1
     }
-    // every way to win shows up across 600 games
-    expect(Object.keys(ends).sort()).toEqual(['crew-directives', 'mutiny-directives', 'traitor-ejected', 'traitor-elected'])
+    // every way to end shows up across 600 games, the leaver ones included
+    expect(Object.keys(ends).sort()).toEqual(['crew-directives', 'mutiny-directives', 'too-few', 'traitor-ejected', 'traitor-elected', 'traitor-left'])
   }, 120_000)
 })
