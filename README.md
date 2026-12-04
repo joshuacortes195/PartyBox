@@ -55,6 +55,7 @@ The secret word and who the Hider is never go into the public copy of the game u
 - There are no turns. You can only play your lowest card, and only your own phone shows your hand.
 - Play a card while someone still holds a lower one and it's a mistake. Everyone sees who played what and which lower cards were still out and who held them, then the same level is dealt again with fresh cards and everyone refocuses. Levels already cleared are never lost and there's no way to lose.
 - The top of every screen shows the level, the tries on this level and the team's total mistakes. Clear the last level and you all win, and the end screen shows how many mistakes it took.
+- If a phone dies for good, the host can use **Remove a player who left** in Host tools (not themselves). That player is out, every phone shows which of their cards were thrown out, and play carries on at the same level: they no longer hold up I'm focused or count for mistakes, and level N still deals N cards to each player still in. The number of levels to win stays what it was at the start. If only one player is left, the game ends with no win on a Not enough players to keep going screen.
 - The host's phone applies moves in the order they arrive. A play says which card the phone meant, so two taps landing at once never play a card twice or play a card from a hand that was already re-dealt. The host's own plays wait about 150 ms before they apply, roughly what a phone's play takes to arrive, so the host gets no head start in a near tie.
 
 ## Frequency
@@ -140,7 +141,7 @@ Rooms use Supabase Realtime broadcast and need no tables. The `vercel.json` rewr
 |---|---|
 | `npm run dev` | dev server |
 | `npm test` | engine and room unit tests plus a 600 game bot playtest |
-| `npm run e2e` | Playwright end to end tests: Master Master with a host and two phones (deal, private draw, penalty, undo), Bridge Command with five phones (secret roles, a vote, a private discard and enact, play again, removing a player who left), Count Up with three phones holding private hands through a level, then a mistake that deals the same level again, Frequency with two teams of two (private target, dragged needle, left or right call, reveal), Secret Names with four phones (squads, the private key, clues, guesses, a flag and the trap), and Camouflage with three phones (hold to peek, clues in order, hidden votes, the final guess). Run `npx playwright install chromium` once first |
+| `npm run e2e` | Playwright end to end tests: Master Master with a host and two phones (deal, private draw, penalty, undo), Bridge Command with five phones (secret roles, a vote, a private discard and enact, play again, removing a player who left), Count Up with three phones holding private hands through a level, then a mistake that deals the same level again and the host removing players who left, Frequency with two teams of two (private target, dragged needle, left or right call, reveal), Secret Names with four phones (squads, the private key, clues, guesses, a flag and the trap), and Camouflage with three phones (hold to peek, clues in order, hidden votes, the final guess). Run `npx playwright install chromium` once first |
 | `npm run typecheck` | TypeScript check |
 | `npm run lint` | oxlint |
 | `npm run build` | production build |

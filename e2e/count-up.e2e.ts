@@ -1,4 +1,4 @@
-// plays count up through the ui: the host and two phones hold private hands, clear a level, then a mistake deals level 2 again
+// plays count up through the ui: the host and two phones hold private hands, clear a level, a mistake deals level 2 again, then the host removes players who left
 
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
@@ -19,7 +19,7 @@ async function stackHands(host: Page, hands: Record<string, number[]>) {
   await host.reload()
 }
 
-test('three phones hold private hands, clear a level, and a mistake deals the same level again', async ({ context }) => {
+test('three phones hold private hands, clear a level, a mistake deals the same level again, and the host removes players who left', async ({ context }) => {
   // the host takes the first seat on their own phone
   const ana = await context.newPage()
   await ana.setViewportSize({ width: 390, height: 844 })
@@ -148,4 +148,32 @@ test('three phones hold private hands, clear a level, and a mistake deals the sa
 
   // no page sideways scroll on the small phone
   expect(await cam.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+
+  // cam's phone dies: the host removes cam, the confirm opens on a second tap like a person would
+  await stackHands(ana, { Ana: [10, 60, 61], Ben: [20, 70, 71], Cam: [34, 72, 90] })
+  await ana.getByRole('button', { name: 'Host tools' }).click()
+  // the host can't pick themselves
+  await ana.getByRole('button', { name: 'Remove a player who left' }).click()
+  await expect(ana.getByRole('button', { name: /Ana \(you\)/ })).toBeDisabled()
+  await ana.waitForTimeout(450)
+  await ana.getByRole('button', { name: /^Cam/ }).click()
+  await ana.waitForTimeout(450)
+  await ana.getByRole('button', { name: 'Yes, remove Cam' }).click()
+  // every phone still in sees what got thrown out, and the level stays put
+  for (const p of [ana, ben]) await expect(p.getByText('Cam left. Their cards 34, 72, 90 were thrown out.')).toBeVisible()
+  await expect(ben.getByText('0 of 2 focused', { exact: false })).toBeVisible()
+  h = await hostData(ana)
+  expect([h.game.level, h.game.lastLevel, h.game.players.length]).toEqual([3, 10, 2])
+
+  // ben goes too, one player can't keep going
+  await ana.getByRole('button', { name: 'Host tools' }).click()
+  await ana.getByRole('button', { name: 'Remove a player who left' }).click()
+  await ana.waitForTimeout(450)
+  await ana.getByRole('button', { name: /^Ben/ }).click()
+  await ana.waitForTimeout(450)
+  await ana.getByRole('button', { name: 'Yes, remove Ben' }).click()
+  await expect(ana.getByRole('heading', { name: 'Not enough players to keep going' })).toBeVisible()
+  await expect(ana.getByRole('button', { name: 'Back to setup' })).toBeVisible()
+  await ana.getByRole('button', { name: 'Play again' }).click()
+  await expect(ana.getByRole('button', { name: "I'm focused" })).toBeVisible()
 })

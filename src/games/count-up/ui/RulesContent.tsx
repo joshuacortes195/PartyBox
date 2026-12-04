@@ -33,6 +33,7 @@ export default function RulesContent() {
       <Section id="play" title="Playing a card">
         <P>There are no turns. Whenever you think it's time, tap your lowest card to put it on the pile. You can only ever play your lowest card. The pile shows the last card played and who played it.</P>
         <P>The level is done when every hand is empty.</P>
+        <P>If a phone dies for good, the host can remove that player. Their cards are thrown out and play carries on at the same level with the players left. With only one player left, the game ends.</P>
       </Section>
 
       <Section id="mistakes" title="Mistakes">

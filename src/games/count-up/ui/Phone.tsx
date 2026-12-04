@@ -70,21 +70,33 @@ const Stats = ({ game }: { game: GameState }) => (
   </div>
 )
 
-// someone's name as this phone says it
-const nameOf = (game: GameState, id: string, me: string) => (id === me ? 'You' : playerById(game, id)?.name ?? 'Someone')
+// someone's name as this phone says it, including players the host took out
+const nameOf = (game: GameState, id: string, me: string) => (id === me ? 'You' : playerById(game, id)?.name ?? game.gone.find((g) => g.id === id)?.name ?? 'Someone')
 
 // the lower cards that were still out, grouped by who held them
 function LowerList({ game, lower, me }: { game: GameState; lower: Held[]; me: string }) {
-  const owners = game.players.filter((p) => lower.some((t) => t.playerId === p.id))
+  const owners = [...new Set(lower.map((t) => t.playerId))]
   return (
     <div className="flex flex-col gap-2">
-      {owners.map((p) => (
-        <div key={p.id} className="flex flex-wrap items-center gap-2">
-          <span className="min-w-14 text-sm font-bold">{p.id === me ? 'Yours' : p.name}</span>
-          {lower.filter((t) => t.playerId === p.id).map((t) => (
+      {owners.map((id) => (
+        <div key={id} className="flex flex-wrap items-center gap-2">
+          <span className="min-w-14 text-sm font-bold">{id === me ? 'Yours' : nameOf(game, id, me)}</span>
+          {lower.filter((t) => t.playerId === id).map((t) => (
             <span key={t.card} className="rounded-lg border-2 border-dashed border-current px-2.5 py-0.5 text-xl font-extrabold">{t.card}</span>
           ))}
         </div>
+      ))}
+    </div>
+  )
+}
+
+// a small notice on every phone when the host took someone out, and which cards went with them
+function LeftNotice({ game }: { game: GameState }) {
+  if (!game.notice.length) return null
+  return (
+    <div role="status" className="flex flex-col gap-1 rounded-xl border border-[#3b4a7a] bg-[#0e1430] px-3.5 py-2.5 text-[15px] font-bold">
+      {game.notice.map((g) => (
+        <span key={g.id}>{g.name} left. {g.cards.length ? `Their card${g.cards.length === 1 ? '' : 's'} ${g.cards.join(', ')} ${g.cards.length === 1 ? 'was' : 'were'} thrown out.` : 'They had no cards left.'}</span>
       ))}
     </div>
   )
@@ -142,20 +154,23 @@ function Table({ game, me, code, act, host }: { game: GameState; me: Player; cod
   const [rules, setRules] = useState(false)
   const [menu, setMenu] = useState(false)
   const [confirm, setConfirm] = useState<null | 'again' | 'end'>(null)
+  // host picking a player who left, then confirming
+  const [removeOpen, setRemoveOpen] = useState(false)
+  const [removing, setRemoving] = useState<string | null>(null)
   const [shown, setShown] = useState(false)
   const [soundOn, setSoundOn] = useSoundOn()
   // when this phone last played, so a double tap doesn't throw a second card
   const lastTap = useRef(0)
   // true for a moment after a tap got ignored, so the card looks pressed instead of dead
   const [held, setHeld] = useState(false)
-  const over = game.phase === 'won'
+  const over = game.phase === 'won' || game.phase === 'stopped'
 
   // keep the screen on while the game runs
   useWakeLock(!over)
   // sounds for a card landing, a mistake and the win
   useSoundOnChange(game.pile.length ? `${game.level}:${game.pile.length}` : null, 'flip')
   useSoundOnChange(game.event?.seq ?? null, 'bummer')
-  useSoundOnChange(over ? game.phase : null, 'win')
+  useSoundOnChange(game.phase === 'won' ? game.phase : null, 'win')
 
   // plays your lowest card, ignoring a second tap right after the first
   const playCard = (card: number) => {
@@ -171,6 +186,14 @@ function Table({ game, me, code, act, host }: { game: GameState; me: Player; cod
     // the host's taps would skip the network, so they wait about a phone round trip to keep near ties fair
     if (host) setTimeout(() => act({ type: 'play', card }), HOST_DELAY)
     else act({ type: 'play', card })
+  }
+
+  // closes the menu and forgets any half done choice
+  const closeMenu = () => {
+    setMenu(false)
+    setConfirm(null)
+    setRemoveOpen(false)
+    setRemoving(null)
   }
 
   // top bar with the rules and menu buttons
@@ -191,20 +214,44 @@ function Table({ game, me, code, act, host }: { game: GameState; me: Player; cod
         <RulesContent />
       </RulesDrawer>
       {menu && (
-        <div className="fixed inset-0 z-30 flex items-end justify-center bg-black/60" onClick={() => { setMenu(false); setConfirm(null) }}>
-          <div role="dialog" aria-modal="true" aria-label={host ? 'Host tools' : 'Menu'} onClick={(e) => e.stopPropagation()} className="cu-root anim-rise flex w-full max-w-md flex-col gap-3 rounded-t-3xl border-t border-[#3b4a7a] bg-[#0e1430] px-5 pb-7 pt-5">
+        <div className="fixed inset-0 z-30 flex items-end justify-center bg-black/60" onClick={closeMenu}>
+          <div role="dialog" aria-modal="true" aria-label={host ? 'Host tools' : 'Menu'} onClick={(e) => e.stopPropagation()} className="cu-root anim-rise flex max-h-[90dvh] w-full max-w-md flex-col overflow-y-auto gap-3 rounded-t-3xl border-t border-[#3b4a7a] bg-[#0e1430] px-5 pb-7 pt-5">
             <div className="flex items-center justify-between">
               <h2 className="m-0 text-2xl font-extrabold">{host ? 'Host tools' : 'Menu'}</h2>
-              <button type="button" onClick={() => { setMenu(false); setConfirm(null) }} className="min-h-11 rounded-full border border-[#3b4a7a] px-4 font-bold">Close</button>
+              <button type="button" onClick={closeMenu} className="min-h-11 rounded-full border border-[#3b4a7a] px-4 font-bold">Close</button>
             </div>
             <div className="rounded-xl bg-[#050816] p-3 text-center">
               <div className="text-xs font-bold tracking-[0.14em] text-[#9db8ff]">ROOM CODE</div>
               <div className="text-3xl font-extrabold tracking-[0.06em]">{prettyCode(code)}</div>
             </div>
             <button type="button" onClick={() => setSoundOn(!soundOn)} aria-pressed={soundOn} className="min-h-[52px] rounded-xl bg-[#050816] px-4 text-left text-lg font-bold">{soundOn ? 'Sound: on' : 'Sound: off'}</button>
+            {/* takes out a player whose phone died, pick who then confirm */}
+            {host && !over && (removeOpen ? (
+              <div className="flex flex-col gap-2 rounded-xl border border-[#3b4a7a] bg-[#050816] p-3">
+                <span className="text-lg font-extrabold">Who left?</span>
+                <span className="text-[15px] text-[#b9c4e8]">Their cards are thrown out and play carries on at this level. If only one player is left, the game ends.</span>
+                {game.players.map((p) => {
+                  const on = removing === p.id
+                  const you = p.id === me.id
+                  return (
+                    <button key={p.id} type="button" disabled={you} aria-pressed={on} onClick={() => { shieldTaps(); setRemoving(p.id) }}
+                      className={`flex min-h-[52px] items-center gap-3 rounded-xl px-4 text-left text-lg font-bold ${you ? 'border-2 border-dashed border-[#3b4a7a] text-[#8592bf]' : on ? 'border-2 border-[#ff7a90] bg-[#ff7a90] text-[#050816]' : 'border-2 border-[#3b4a7a] bg-[#0e1430]'}`}>
+                      <span className="flex-1">{p.name}{you ? ' (you)' : ''}</span>
+                      <span className="text-sm font-medium">{you ? 'Not you' : on ? 'Selected' : ''}</span>
+                    </button>
+                  )
+                })}
+                {removing && (
+                  <button type="button" onClick={() => { host.remove(removing); closeMenu() }} className="min-h-[52px] rounded-xl bg-[#ff7a90] px-4 text-lg font-extrabold text-[#050816]">Yes, remove {playerById(game, removing)?.name}</button>
+                )}
+                <button type="button" onClick={() => { setRemoveOpen(false); setRemoving(null) }} className="min-h-[52px] rounded-xl border border-[#3b4a7a] px-4 text-lg font-bold">Cancel</button>
+              </div>
+            ) : (
+              <button type="button" onClick={() => { shieldTaps(); setRemoveOpen(true) }} className="min-h-[52px] rounded-xl border border-[#3b4a7a] px-4 text-left text-lg font-bold">Remove a player who left</button>
+            ))}
             {/* host tools, both ask first */}
             {host && (confirm === 'again' ? (
-              <button type="button" onClick={() => { host.playAgain(); setMenu(false); setConfirm(null) }} className="min-h-[52px] rounded-xl bg-[#9db8ff] px-4 text-lg font-extrabold text-[#050816]">Yes, start over at level 1</button>
+              <button type="button" onClick={() => { host.playAgain(); closeMenu() }} className="min-h-[52px] rounded-xl bg-[#9db8ff] px-4 text-lg font-extrabold text-[#050816]">Yes, start over at level 1</button>
             ) : (
               <button type="button" onClick={() => { shieldTaps(); setConfirm('again') }} className="min-h-[52px] rounded-xl border border-[#9db8ff] px-4 text-left text-lg font-bold">Play again</button>
             ))}
@@ -221,6 +268,30 @@ function Table({ game, me, code, act, host }: { game: GameState; me: Player; cod
     </>
   )
 
+  // the end when the host took out players until only one was left
+  if (game.phase === 'stopped') {
+    return (
+      <Space>
+        {header}
+        <Stats game={game} />
+        <LeftNotice game={game} />
+        <div className="anim-pop flex flex-col items-center gap-2 pt-8 text-center">
+          <h1 className="m-0 text-3xl font-extrabold leading-tight">Not enough players to keep going</h1>
+          <p className="m-0 text-lg text-[#b9c4e8]">Count Up needs at least 2 players. You got to level {game.level} of {game.lastLevel}.</p>
+        </div>
+        {host ? (
+          <div className="mt-auto flex flex-col gap-2">
+            <button type="button" onClick={host.playAgain} className="min-h-[58px] rounded-full bg-[#9db8ff] text-xl font-extrabold text-[#050816]">Play again</button>
+            <button type="button" onClick={host.toSetup} className="min-h-12 rounded-full border border-[#3b4a7a] text-lg font-bold">Back to setup</button>
+          </div>
+        ) : (
+          <p className="mt-auto text-center text-[#b9c4e8]">Waiting for the host to start again.</p>
+        )}
+        {overlays}
+      </Space>
+    )
+  }
+
   // the end of the game, every level cleared
   if (over) {
     const m = game.mistakes
@@ -228,6 +299,7 @@ function Table({ game, me, code, act, host }: { game: GameState; me: Player; cod
       <Space>
         {header}
         <Stats game={game} />
+        <LeftNotice game={game} />
         <div className="anim-pop flex flex-col items-center gap-2 pt-8 text-center">
           <h1 className="m-0 text-5xl font-extrabold leading-tight text-[#ffd166]">You all won</h1>
           <p className="m-0 text-lg text-[#b9c4e8]">Every level cleared, all {game.lastLevel} of them.</p>
@@ -256,6 +328,7 @@ function Table({ game, me, code, act, host }: { game: GameState; me: Player; cod
         {header}
         <Stats game={game} />
         {/* the level just cleared */}
+        <LeftNotice game={game} />
         {game.cleared && <div role="status" className="anim-rise rounded-xl bg-[#ffd166] px-3.5 py-2.5 text-[15px] font-bold text-[#050816]">Level {game.cleared} cleared.</div>}
         {/* what just went wrong, then the fresh deal of the same level */}
         {ev && (
@@ -300,6 +373,7 @@ function Table({ game, me, code, act, host }: { game: GameState; me: Player; cod
     <Space>
       {header}
       <Stats game={game} />
+      <LeftNotice game={game} />
       {/* the pile, the last card played and who played it */}
       <div className="flex flex-1 flex-col items-center justify-center gap-2">
         <span className="text-sm text-[#b9c4e8]">{game.lastPlay ? `Last played, by ${nameOf(game, game.lastPlay.playerId, me.id)}` : 'Nothing played yet'}</span>
