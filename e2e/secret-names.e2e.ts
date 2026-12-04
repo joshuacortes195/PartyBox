@@ -2,9 +2,40 @@
 
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { WORD_BANK } from '../src/games/secret-names/words'
+import { MIN_WORD_PX, wordStyle } from '../src/games/secret-names/ui/look'
 
 // reads the host's saved data straight from the host tab
 const hostData = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('pb:sn:host')!))
+
+// taps a button that makes a move, then waits like a person would, since the game ignores taps for a moment after a move
+const move = async (page: Page, name: string) => {
+  await page.getByRole('button', { name }).click()
+  await page.waitForTimeout(450)
+}
+
+// puts every bank word into a copy of a real card in the grid and returns the ones that don't fit on one line
+const wordsThatWrap = (page: Page, grid: string) => page.evaluate(async ({ grid, words }) => {
+  await document.fonts.ready
+  const box = document.querySelector(grid)!
+  const bad: string[] = []
+  for (const { w, fontSize, letterSpacing } of words) {
+    // a copy of the first card with this word in it, sitting in the same grid column width
+    const cell = box.firstElementChild!.cloneNode(true) as HTMLElement
+    const text = cell.matches('[data-word]') ? cell : cell.querySelector('[data-word]') as HTMLElement
+    text.textContent = w
+    cell.style.fontSize = `${fontSize}px`
+    cell.style.letterSpacing = letterSpacing ?? ''
+    box.appendChild(cell)
+    // more than one line box means the word broke
+    const range = document.createRange()
+    range.selectNodeContents(text)
+    const lines = new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size
+    if (lines !== 1 || text.scrollWidth > cell.clientWidth) bad.push(w)
+    cell.remove()
+  }
+  return bad
+}, { grid, words: WORD_BANK.map((w) => ({ w, ...wordStyle(w) })) })
 
 // a known key: orange 0-8, teal 9-16, bystanders 17-23, trap 24
 const KEY = [...Array(9).fill('orange'), ...Array(8).fill('teal'), ...Array(7).fill('bystander'), 'trap']
@@ -74,6 +105,10 @@ test('two squads play a turn each, a clue gets flagged and the trap ends it', as
   await ben.getByRole('button', { name: 'Show me the key' }).click()
   await expect(ben.getByRole('img', { name: /, Trap/ })).toHaveCount(1)
   await expect(ben.getByRole('img', { name: /, Teal word/ })).toHaveCount(8)
+  // every bank word fits on one line in a key cell and a board card on a 360 wide phone, and none is tiny
+  expect(Math.min(...WORD_BANK.map((w) => wordStyle(w).fontSize))).toBeGreaterThanOrEqual(MIN_WORD_PX)
+  expect(await wordsThatWrap(ben, '[data-key-grid]')).toEqual([])
+  expect(await wordsThatWrap(cam, '[data-board]')).toEqual([])
   await ana.getByRole('button', { name: 'Show me the key' }).click()
   await expect(ana.getByRole('img', { name: /, Orange word/ })).toHaveCount(9)
   // covering the key hides it again
@@ -85,7 +120,7 @@ test('two squads play a turn each, a clue gets flagged and the trap ends it', as
   await expect(ana.getByText(`${W(3)} is still on the board, so it can't be the clue.`)).toBeVisible()
   await ana.getByLabel('Your clue, one word').fill('fruit')
   await ana.getByRole('button', { name: '1', exact: true }).click()
-  await ana.getByRole('button', { name: 'Send FRUIT 1' }).click()
+  await move(ana, 'Send FRUIT 1')
 
   // every phone shows the clue and 2 guesses
   for (const p of everyone) await expect(p.getByText('FRUIT 1', { exact: true })).toBeVisible()
@@ -96,46 +131,54 @@ test('two squads play a turn each, a clue gets flagged and the trap ends it', as
 
   // cam picks an orange word, with a confirm step
   await cam.getByRole('button', { name: words[0], exact: true }).click()
-  await cam.getByRole('button', { name: `Guess ${W(0)}` }).click()
+  await move(cam, `Guess ${W(0)}`)
   await expect(dee.getByText(`Cam picked ${W(0)}: their own word.`)).toBeVisible()
+  await expect(cam.getByText(`You picked ${W(0)}: your own word.`)).toBeVisible()
   await expect(cam.getByText('8 left', { exact: true })).toHaveCount(2)
   await expect(cam.getByText('1 of 2', { exact: true })).toBeVisible()
   // then a bystander, which ends the turn
   await cam.getByRole('button', { name: words[20], exact: true }).click()
-  await cam.getByRole('button', { name: `Guess ${W(20)}` }).click()
+  await move(cam, `Guess ${W(20)}`)
   await expect(dee.getByText(`Cam picked ${W(20)}: a Bystander. Turn over.`)).toBeVisible()
   await expect(dee.getByText(/Waiting for Ben, the Teal squad Clue giver/)).toBeVisible()
 
   // teal's turn: ben gives a clue with no limit, dee finds a teal word
   await ben.getByLabel('Your clue, one word').fill('skyward')
   await ben.getByRole('button', { name: '0', exact: true }).click()
-  await ben.getByRole('button', { name: 'Send SKYWARD 0' }).click()
+  await move(ben, 'Send SKYWARD 0')
   await expect(dee.getByText('No limit', { exact: true })).toBeVisible()
   await dee.getByRole('button', { name: words[9], exact: true }).click()
-  await dee.getByRole('button', { name: `Guess ${W(9)}` }).click()
+  await move(dee, `Guess ${W(9)}`)
   await expect(dee.getByText('7 left', { exact: true })).toBeVisible()
 
   // ana flags teal's clue, the turn ends and she turns over an orange word for free
   await ana.getByRole('button', { name: 'Flag the clue' }).click()
-  await ana.getByRole('button', { name: 'Yes, flag the clue' }).click()
+  // one way out of the flag sheet, not two
+  await expect(ana.getByRole('dialog').getByRole('button', { name: 'Cancel' })).toHaveCount(0)
+  await move(ana, 'Yes, flag the clue')
   await expect(dee.getByText('Ana flagged the Teal squad clue. Their turn is over.')).toBeVisible()
+  // orange is the one acting during the free reveal, so it gets the up now marker
+  await expect(dee.getByRole('region', { name: 'Words left' }).getByText('Up now')).toHaveCount(1)
+  await expect(dee.locator('section[aria-label="Words left"] > div').first().getByText('Up now')).toBeVisible()
   await expect(dee.getByRole('button', { name: words[10], exact: true })).toHaveCount(0)
   await ana.getByRole('button', { name: `${words[1]}, Orange word` }).click()
-  await ana.getByRole('button', { name: `Turn over ${W(1)}` }).click()
+  await move(ana, `Turn over ${W(1)}`)
   await expect(cam.getByText(`Ana turned over ${W(1)} for free.`)).toBeVisible()
   await expect(cam.getByText('7 left', { exact: true })).toHaveCount(2)
 
   // back to orange, cam hits the trap and teal wins
   await ana.getByLabel('Your clue, one word').fill('danger')
   await ana.getByRole('button', { name: '2', exact: true }).click()
-  await ana.getByRole('button', { name: 'Send DANGER 2' }).click()
+  await move(ana, 'Send DANGER 2')
   await cam.getByRole('button', { name: words[24], exact: true }).click()
-  await cam.getByRole('button', { name: `Guess ${W(24)}` }).click()
+  await move(cam, `Guess ${W(24)}`)
   for (const p of everyone) {
     await expect(p.getByRole('heading', { name: 'Teal squad wins' })).toBeVisible()
     await expect(p.getByText(`Orange squad picked the Trap: ${W(24)}.`)).toBeVisible()
     // the whole key now shows on every phone
     await expect(p.getByRole('img', { name: /, Bystander/ })).toHaveCount(7)
+    // the game over screen says who won, so no move line on top of it
+    await expect(p.getByText(`Cam picked ${W(24)}`)).toHaveCount(0)
   }
 
   // the host deals a new board and teal starts this time

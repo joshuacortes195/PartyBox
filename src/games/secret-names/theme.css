@@ -28,7 +28,7 @@
 @keyframes sn-flip { 0% { transform: rotateX(80deg) } 100% { transform: none } }
 .sn-flip { animation: sn-flip .4s cubic-bezier(.2, .8, .2, 1) both }
 
-/* toasts slide down from the top */
+/* the last move line slides in when it changes */
 @keyframes sn-toast { 0% { transform: translateY(-20px); opacity: 0 } 100% { transform: none; opacity: 1 } }
 .sn-toast { animation: sn-toast .25s ease-out both }
 
