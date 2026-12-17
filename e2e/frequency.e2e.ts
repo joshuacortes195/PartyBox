@@ -2,6 +2,7 @@
 
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { holdOn } from './hold'
 
 // reads the host's saved data straight from the host tab
 const hostData = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('pb:fq:host')!))
@@ -139,7 +140,7 @@ test('two teams play a full turn with a private target and a left or right call'
   await ana.getByRole('button', { name: /^Dee/ }).click()
   // the confirm ignores taps for a moment after it opens, like a person would wait
   await ana.waitForTimeout(450)
-  await ana.getByRole('button', { name: 'Yes, remove Dee' }).click()
+  await holdOn(ana, 'Hold to remove Dee')
 
   // team 2 is down to ben, who can't guess his own clue, so team 1 wins and ben's target never shows
   for (const p of [ana, ben, cam]) {
@@ -207,7 +208,7 @@ test('a tie at the goal is explained, and a phone that joins mid game gets a sea
   await ana.getByRole('button', { name: 'End game and go back to setup' }).click()
   // a confirm ignores taps for a moment after it opens, like a person would wait
   await ana.waitForTimeout(450)
-  await ana.getByRole('button', { name: 'Yes, end this game' }).click()
+  await holdOn(ana, 'Hold to end this game')
   await expect(eve.getByText("You're in")).toBeVisible({ timeout: 10_000 })
   await expect(ana.getByText('5 joined')).toBeVisible()
   // everyone already seated stays seated

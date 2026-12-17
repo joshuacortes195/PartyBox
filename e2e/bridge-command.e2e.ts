@@ -2,6 +2,7 @@
 
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { holdOn } from './hold'
 
 // reads the host's saved data straight from the host tab
 const hostData = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('pb:bc:host')!))
@@ -130,7 +131,7 @@ test('five players get secret roles, enact a directive, play again and lose a pl
   await ana.getByRole('button', { name: 'Play again' }).click()
   // a confirm ignores taps for a moment after it opens, like a person would wait
   await ana.waitForTimeout(450)
-  await ana.getByRole('button', { name: 'Yes, deal new roles' }).click()
+  await holdOn(ana, 'Hold to deal new roles')
   for (const p of everyone) await tap(p, "I'm ready")
   const byName: Record<string, Page> = { Ana: ana, Ben: ben, Cam: cam, Dee: dee, Eve: eve }
   const fresh = (await hostData(ana)).game
@@ -151,7 +152,7 @@ test('five players get secret roles, enact a directive, play again and lose a pl
   await ana.getByRole('button', { name: 'Menu and host tools' }).click()
   await ana.getByRole('button', { name: 'Remove a player who left' }).click()
   await ana.getByRole('dialog').getByRole('button', { name: new RegExp(`^${leaver}`) }).click()
-  await ana.getByRole('button', { name: `Yes, remove ${leaver}` }).click()
+  await holdOn(ana, `Hold to remove ${leaver}`)
   for (const p of everyone.filter((x) => x !== byName[leaver])) {
     await expect(p.getByText(`${leaver} left and is out of the game. Their role stays secret.`)).toBeVisible()
     await gotIt(p)

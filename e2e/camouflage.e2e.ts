@@ -2,6 +2,7 @@
 
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { holdOn } from './hold'
 
 // reads the host's saved data straight from the host tab
 const hostData = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('pb:cm:host')!))
@@ -155,7 +156,7 @@ test('three players get a secret card, give clues, catch the hider and see the w
   await ana.getByRole('button', { name: 'Ben', exact: true }).click()
   await expect(ana.getByText('That leaves fewer than 3 players, so the game ends.', { exact: false })).toBeVisible()
   await ana.waitForTimeout(450)
-  await ana.getByRole('button', { name: 'Yes, remove Ben' }).click()
+  await holdOn(ana, 'Hold to remove Ben')
 
   // only 2 are left, so the game ends and everyone hears why
   for (const p of [ana, cam]) {

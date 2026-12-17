@@ -178,7 +178,7 @@ function Confirm({ ask, yes, onYes, onNo, hold = false }: { ask: string; yes: st
       <p className="m-0 min-h-[52px] text-base font-extrabold">{ask}</p>
       {/* ending, removing and restarting need a hold, the rest is one tap */}
       {hold ? (
-        <HoldButton label={`Hold to ${yes}`} onConfirm={onYes} wrapClassName="flex w-full" className={`${GO} w-full`}>{yes}</HoldButton>
+        <HoldButton label={`Hold to ${yes.replace(/^Yes, /, '')}`} onConfirm={onYes} wrapClassName="flex w-full" className={`${GO} w-full`}>{yes}</HoldButton>
       ) : (
         <button type="button" onClick={onYes} className={GO}>{yes}</button>
       )}

@@ -2,6 +2,7 @@
 
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { holdOn } from './hold'
 
 // reads the host's saved data straight from the host tab
 const hostData = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('pb:cu:host')!))
@@ -158,7 +159,7 @@ test('three phones hold private hands, clear a level, a mistake deals the same l
   await ana.waitForTimeout(450)
   await ana.getByRole('button', { name: /^Cam/ }).click()
   await ana.waitForTimeout(450)
-  await ana.getByRole('button', { name: 'Yes, remove Cam' }).click()
+  await holdOn(ana, 'Hold to remove Cam')
   // every phone still in sees what got thrown out, and the level stays put
   for (const p of [ana, ben]) await expect(p.getByText('Cam left. Their cards 34, 72, 90 were thrown out.')).toBeVisible()
   await expect(ben.getByText('0 of 2 focused', { exact: false })).toBeVisible()
@@ -171,7 +172,7 @@ test('three phones hold private hands, clear a level, a mistake deals the same l
   await ana.waitForTimeout(450)
   await ana.getByRole('button', { name: /^Ben/ }).click()
   await ana.waitForTimeout(450)
-  await ana.getByRole('button', { name: 'Yes, remove Ben' }).click()
+  await holdOn(ana, 'Hold to remove Ben')
   await expect(ana.getByRole('heading', { name: 'Not enough players to keep going' })).toBeVisible()
   await expect(ana.getByRole('button', { name: 'Back to setup' })).toBeVisible()
   // one player can't start a new game, so the host goes back to setup where new phones can join

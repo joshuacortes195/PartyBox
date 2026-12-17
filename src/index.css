@@ -46,6 +46,8 @@
   --ui-ink: var(--color-chalk);
   /* pink for the hold to confirm fill */
   --ui-danger: var(--color-pink);
+  --ui-pill: var(--color-cream);
+  --ui-muted: var(--color-fog);
 }
 
 html, body, #root { min-height: 100%; }

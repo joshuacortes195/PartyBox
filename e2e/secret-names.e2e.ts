@@ -4,6 +4,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { WORD_BANK } from '../src/games/secret-names/words'
 import { MIN_WORD_PX, wordStyle } from '../src/games/secret-names/ui/look'
+import { holdOn } from './hold'
 
 // reads the host's saved data straight from the host tab
 const hostData = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('pb:sn:host')!))
@@ -246,7 +247,7 @@ test('the host removes a Clue giver who left, the next teammate gets the key, th
   await ana.waitForTimeout(450)
   await ana.getByRole('button', { name: /^Ben/ }).click()
   await ana.waitForTimeout(450)
-  await move(ana, 'Yes, remove Ben')
+  await holdOn(ana, 'Hold to remove Ben')
 
   // every phone gets the notice, dee is told it's her now
   for (const p of [ana, cam, eve]) await expect(p.getByText('Ben left the game. Dee is the new Teal Clue giver.')).toBeVisible()
@@ -276,7 +277,7 @@ test('the host removes a Clue giver who left, the next teammate gets the key, th
   await ana.waitForTimeout(450)
   await ana.getByRole('button', { name: /^Eve/ }).click()
   await ana.waitForTimeout(450)
-  await move(ana, 'Yes, remove Eve')
+  await holdOn(ana, 'Hold to remove Eve')
   for (const p of [ana, cam, dee]) {
     await expect(p.getByRole('heading', { name: 'Orange squad wins' })).toBeVisible()
     await expect(p.getByText('Eve left the game. Teal squad has nobody left to guess.')).toBeVisible()
