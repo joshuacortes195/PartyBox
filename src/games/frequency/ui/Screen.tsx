@@ -5,6 +5,8 @@ import { Link } from 'react-router'
 import { prettyCode } from '../../../lib/storage'
 import { useWakeLock } from '../../../lib/screen'
 import RulesDrawer from '../../../platform/RulesDrawer'
+import { useSheetMotion } from '../../../platform/sheetMotion'
+import { FocusStage, HoldButton, IconSwap } from '../../../ui'
 import type { HostTools, ScreenProps } from '../../../platform/types'
 import { MAX_PLAYERS, isCaller, isGuesser, nameOf, nextTuner, other, suddenDeath, teamName, tierFor } from '../engine'
 import type { Action, GameState, Player } from '../engine'
@@ -32,18 +34,26 @@ const Waiting = ({ children }: { children: React.ReactNode }) => (
   <p role="status" className="m-0 rounded-xl border-2 border-dashed border-[#6b4a2f] p-4 text-center text-[17px] font-extrabold text-[#e8d5b8]">{children}<span className="anim-dots">...</span></p>
 )
 
-// a bottom sheet for the menu
-const Sheet = ({ title, children, onClose }: { title: string; children: React.ReactNode; onClose: () => void }) => (
-  <div className="fixed inset-0 z-30 flex items-end justify-center bg-[rgba(10,5,2,0.75)]" onClick={onClose}>
-    <div role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()} className="fq-in flex max-h-[90dvh] w-full max-w-md flex-col gap-3 overflow-y-auto rounded-t-2xl border-t-4 border-[#ffb547] bg-[#2c1b10] px-4 pb-7 pt-4 font-['Manrope',sans-serif] font-semibold text-[#f5e6cf]">
-      <div className="flex items-start justify-between gap-3">
-        <h2 className="fq-display m-0 text-[30px] leading-none">{title}</h2>
-        <button type="button" onClick={onClose} className={SECONDARY}>Close</button>
+// a bottom sheet for the menu, it grows out of the menu button and dims the game behind it
+const Sheet = ({ title, children, onClose }: { title: string; children: React.ReactNode; onClose: () => void }) => {
+  // the sheet's box and the pop out from the button that opened it
+  const { attach, panel } = useSheetMotion()
+  return (
+    <>
+      {/* dims the game behind the sheet, the sheet stays sharp */}
+      <FocusStage target={panel} active />
+      <div className="fixed inset-0 z-30 flex items-end justify-center bg-[rgba(10,5,2,0.75)]" onClick={onClose}>
+        <div ref={attach} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()} className="pop-in flex max-h-[90dvh] w-full max-w-md flex-col gap-3 overflow-y-auto rounded-t-2xl border-t-4 border-[#ffb547] bg-[#2c1b10] px-4 pb-7 pt-4 font-['Manrope',sans-serif] font-semibold text-[#f5e6cf]">
+          <div className="flex items-start justify-between gap-3">
+            <h2 className="fq-display m-0 text-[30px] leading-none">{title}</h2>
+            <button type="button" onClick={onClose} className={SECONDARY}>Close</button>
+          </div>
+          {children}
+        </div>
       </div>
-      {children}
-    </div>
-  </div>
-)
+    </>
+  )
+}
 
 export default function Screen({ me, code, snap, act, host }: ScreenProps<GameState, Action>) {
   const game = snap?.game ?? null
@@ -133,7 +143,8 @@ function Table({ game, me, code, act, host }: { game: GameState; me: Player; cod
               <RemovePicker game={game} me={me.id} selected={removing} onSelect={(id) => { shieldTaps(); setRemoving(id) }} />
               {/* confirm stays in sight at the bottom of the sheet with a full table */}
               <div className="sticky -bottom-7 flex flex-col gap-2 bg-[#2c1b10] pb-7 pt-2">
-                {removing && <button type="button" onClick={() => { host.remove(removing); closeMenu() }} className={DANGER}>Yes, remove {nameOf(game, removing)}</button>}
+                {/* removing someone needs a hold */}
+                {removing && <HoldButton label={`Hold to remove ${nameOf(game, removing)}`} onConfirm={() => { host.remove(removing); closeMenu() }} wrapClassName="flex w-full" className={`${DANGER} w-full`}>Yes, remove {nameOf(game, removing)}</HoldButton>}
                 <button type="button" onClick={() => { setRemoveOpen(false); setRemoving(null) }} className={SECONDARY}>Cancel</button>
               </div>
             </div>
@@ -141,12 +152,12 @@ function Table({ game, me, code, act, host }: { game: GameState; me: Player; cod
             <button type="button" onClick={() => { shieldTaps(); setRemoveOpen(true) }} className={SECONDARY}>Remove a player who left</button>
           ))}
           {ending === 'again' ? (
-            <button type="button" onClick={() => { host.playAgain(); closeMenu() }} className={PRIMARY}>Yes, start over</button>
+            <HoldButton label="Hold to start over" onConfirm={() => { host.playAgain(); closeMenu() }} wrapClassName="flex w-full" className={`${PRIMARY} w-full`}>Yes, start over</HoldButton>
           ) : (
             <button type="button" onClick={() => { shieldTaps(); setEnding('again') }} className={SECONDARY}>Play again</button>
           )}
           {ending === 'setup' ? (
-            <button type="button" onClick={host.toSetup} className={DANGER}>Yes, end this game</button>
+            <HoldButton label="Hold to end this game" onConfirm={host.toSetup} wrapClassName="flex w-full" className={`${DANGER} w-full`}>Yes, end this game</HoldButton>
           ) : (
             <button type="button" onClick={() => { shieldTaps(); setEnding('setup') }} className={SECONDARY}>End game and go back to setup</button>
           )}
@@ -285,7 +296,7 @@ function Turn({ game, me, act }: { game: GameState; me: Player; act: Act }) {
   // the tuner can peek at the target behind a cover any time before the reveal
   const [peek, setPeek] = useState(false)
   const tunerCover = tuner && game.target !== null && (
-    <button type="button" onClick={() => setPeek((p) => !p)} aria-pressed={peek} className={SECONDARY}>{peek ? 'Close the cover' : 'Open the cover to see the target'}</button>
+    <button type="button" onClick={() => setPeek((p) => !p)} aria-pressed={peek} className={SECONDARY}><IconSwap swapKey={String(peek)}>{peek ? 'Close the cover' : 'Open the cover to see the target'}</IconSwap></button>
   )
 
   if (game.phase === 'peek') {
@@ -361,7 +372,7 @@ function TunerPeek({ game, act }: { game: GameState; act: Act }) {
     <>
       <div className="rounded-xl bg-[#ff3d2e] px-3.5 py-3 text-[16px] font-extrabold text-[#fff6ea]">You're the Tuner. Only you can see the target. Keep your screen to yourself.</div>
       <Dial needle={game.needle} target={open ? game.target : null} open={open} left={left} right={right} label={open ? `Dial for ${left} to ${right}, target at ${Math.round(game.target ?? 0)}` : `Dial for ${left} to ${right}, target covered`} />
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-pressed={open} className={SECONDARY}>{open ? 'Close the cover' : 'Open the cover to see the target'}</button>
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-pressed={open} className={SECONDARY}><IconSwap swapKey={String(open)}>{open ? 'Close the cover' : 'Open the cover to see the target'}</IconSwap></button>
       <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); send() }}>
         <label htmlFor="fq-clue" className="text-[16px] font-extrabold">Your clue (no numbers, no words from the card)</label>
         <input id="fq-clue" value={clue} maxLength={60} autoComplete="off" onChange={(e) => setClue(e.target.value)} aria-invalid={!!problem} aria-describedby="fq-clue-help" className="fq-display min-h-14 w-full rounded-xl border-[3px] border-[#6b4a2f] bg-[#f5e6cf] px-4 text-[28px] leading-none text-[#24160e]" />

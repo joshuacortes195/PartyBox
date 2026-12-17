@@ -1,11 +1,12 @@
 // every player's phone, the host's included: focus, the pile, your hand, mistakes and the end
 
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { prettyCode } from '../../../lib/storage'
 import { useSoundOn, useSoundOnChange } from '../../../lib/sound'
 import { useWakeLock } from '../../../lib/screen'
 import RulesDrawer from '../../../platform/RulesDrawer'
+import { FocusStage, HoldButton, IconSwap, useOriginFrom } from '../../../ui'
 import type { HostTools, ScreenProps } from '../../../platform/types'
 import { playerById } from '../engine'
 import type { Action, GameState, Held, Player } from '../engine'
@@ -158,6 +159,17 @@ function Table({ game, me, code, act, host }: { game: GameState; me: Player; cod
   const [removeOpen, setRemoveOpen] = useState(false)
   const [removing, setRemoving] = useState<string | null>(null)
   const [shown, setShown] = useState(false)
+  // the menu button that opened the sheet, the sheet pops out of it and focus goes back to it
+  const menuButton = useRef<HTMLElement | null>(null)
+  const menuPanel = useRef<HTMLDivElement | null>(null)
+  const [menuBox, setMenuBox] = useState<HTMLElement | null>(null)
+  // keeps the menu's box in a ref and in state, the focus stage needs the state
+  const attachMenu = useCallback((el: HTMLDivElement | null) => {
+    menuPanel.current = el
+    setMenuBox(el)
+  }, [])
+  // points the menu's pop out at the button that opened it
+  useOriginFrom(menuButton, menuPanel, menu)
   const [soundOn, setSoundOn] = useSoundOn()
   // when this phone last played, so a double tap doesn't throw a second card
   const lastTap = useRef(0)
@@ -191,6 +203,9 @@ function Table({ game, me, code, act, host }: { game: GameState; me: Player; cod
   // closes the menu and forgets any half done choice
   const closeMenu = () => {
     setMenu(false)
+    // hands focus back to the menu button that opened the sheet
+    const t = menuButton.current
+    if (t?.isConnected) t.focus({ preventScroll: true })
     setConfirm(null)
     setRemoveOpen(false)
     setRemoving(null)
@@ -202,7 +217,7 @@ function Table({ game, me, code, act, host }: { game: GameState; me: Player; cod
       <span className="text-2xl font-extrabold">Count Up</span>
       <div className="flex gap-2">
         <button type="button" onClick={() => setRules(true)} className="min-h-11 rounded-full border border-[#3b4a7a] bg-[#0e1430] px-4 text-[15px] font-bold">Rules</button>
-        <button type="button" onClick={() => setMenu(true)} className="min-h-11 rounded-full border border-[#3b4a7a] bg-[#0e1430] px-4 text-[15px] font-bold">{host ? 'Host tools' : 'Menu'}</button>
+        <button type="button" onClick={(e) => { menuButton.current = e.currentTarget; setMenu(true) }} className="min-h-11 rounded-full border border-[#3b4a7a] bg-[#0e1430] px-4 text-[15px] font-bold">{host ? 'Host tools' : 'Menu'}</button>
       </div>
     </header>
   )
@@ -213,9 +228,11 @@ function Table({ game, me, code, act, host }: { game: GameState; me: Player; cod
       <RulesDrawer open={rules} onClose={() => setRules(false)} title="How to play Count Up" className="cu-root bg-[#050816] text-[#eef2ff]">
         <RulesContent />
       </RulesDrawer>
+      {/* dims the game behind the menu, the menu stays sharp */}
+      <FocusStage target={menuBox} active={menu} zIndex={25} />
       {menu && (
         <div className="fixed inset-0 z-30 flex items-end justify-center bg-black/60" onClick={closeMenu}>
-          <div role="dialog" aria-modal="true" aria-label={host ? 'Host tools' : 'Menu'} onClick={(e) => e.stopPropagation()} className="cu-root anim-rise flex max-h-[90dvh] w-full max-w-md flex-col overflow-y-auto gap-3 rounded-t-3xl border-t border-[#3b4a7a] bg-[#0e1430] px-5 pb-7 pt-5">
+          <div ref={attachMenu} role="dialog" aria-modal="true" aria-label={host ? 'Host tools' : 'Menu'} onClick={(e) => e.stopPropagation()} className="cu-root pop-in flex max-h-[90dvh] w-full max-w-md flex-col overflow-y-auto gap-3 rounded-t-3xl border-t border-[#3b4a7a] bg-[#0e1430] px-5 pb-7 pt-5">
             <div className="flex items-center justify-between">
               <h2 className="m-0 text-2xl font-extrabold">{host ? 'Host tools' : 'Menu'}</h2>
               <button type="button" onClick={closeMenu} className="min-h-11 rounded-full border border-[#3b4a7a] px-4 font-bold">Close</button>
@@ -224,7 +241,8 @@ function Table({ game, me, code, act, host }: { game: GameState; me: Player; cod
               <div className="text-xs font-bold tracking-[0.14em] text-[#9db8ff]">ROOM CODE</div>
               <div className="text-3xl font-extrabold tracking-[0.06em]">{prettyCode(code)}</div>
             </div>
-            <button type="button" onClick={() => setSoundOn(!soundOn)} aria-pressed={soundOn} className="min-h-[52px] rounded-xl bg-[#050816] px-4 text-left text-lg font-bold">{soundOn ? 'Sound: on' : 'Sound: off'}</button>
+            {/* the sound toggle, the label cross fades when it flips */}
+            <button type="button" onClick={() => setSoundOn(!soundOn)} aria-pressed={soundOn} className="min-h-[52px] rounded-xl bg-[#050816] px-4 text-left text-lg font-bold"><IconSwap swapKey={soundOn ? 'on' : 'off'}>{soundOn ? 'Sound: on' : 'Sound: off'}</IconSwap></button>
             {/* takes out a player whose phone died, pick who then confirm */}
             {host && !over && (removeOpen ? (
               <div className="flex flex-col gap-2 rounded-xl border border-[#3b4a7a] bg-[#050816] p-3">
@@ -242,7 +260,7 @@ function Table({ game, me, code, act, host }: { game: GameState; me: Player; cod
                   )
                 })}
                 {removing && (
-                  <button type="button" onClick={() => { host.remove(removing); closeMenu() }} className="min-h-[52px] rounded-xl bg-[#ff7a90] px-4 text-lg font-extrabold text-[#050816]">Yes, remove {playerById(game, removing)?.name}</button>
+                  <HoldButton label={`Hold to remove ${playerById(game, removing)?.name}`} onConfirm={() => { host.remove(removing); closeMenu() }} wrapClassName="flex w-full" className="min-h-[52px] w-full rounded-xl bg-[#ff7a90] px-4 text-lg font-extrabold text-[#050816]">Yes, remove {playerById(game, removing)?.name}</HoldButton>
                 )}
                 <button type="button" onClick={() => { setRemoveOpen(false); setRemoving(null) }} className="min-h-[52px] rounded-xl border border-[#3b4a7a] px-4 text-lg font-bold">Cancel</button>
               </div>
@@ -251,12 +269,12 @@ function Table({ game, me, code, act, host }: { game: GameState; me: Player; cod
             ))}
             {/* host tools, both ask first */}
             {host && (confirm === 'again' ? (
-              <button type="button" onClick={() => { host.playAgain(); closeMenu() }} className="min-h-[52px] rounded-xl bg-[#9db8ff] px-4 text-lg font-extrabold text-[#050816]">Yes, start over at level 1</button>
+              <HoldButton label="Hold to start over at level 1" onConfirm={() => { host.playAgain(); closeMenu() }} wrapClassName="flex w-full" className="min-h-[52px] w-full rounded-xl bg-[#9db8ff] px-4 text-lg font-extrabold text-[#050816]">Yes, start over at level 1</HoldButton>
             ) : (
               <button type="button" onClick={() => { shieldTaps(); setConfirm('again') }} className="min-h-[52px] rounded-xl border border-[#9db8ff] px-4 text-left text-lg font-bold">Play again</button>
             ))}
             {host && (confirm === 'end' ? (
-              <button type="button" onClick={host.toSetup} className="min-h-[52px] rounded-xl bg-[#ff7a90] px-4 text-lg font-extrabold text-[#050816]">Yes, end this game</button>
+              <HoldButton label="Hold to end this game" onConfirm={host.toSetup} wrapClassName="flex w-full" className="min-h-[52px] w-full rounded-xl bg-[#ff7a90] px-4 text-lg font-extrabold text-[#050816]">Yes, end this game</HoldButton>
             ) : (
               <button type="button" onClick={() => { shieldTaps(); setConfirm('end') }} className="min-h-[52px] rounded-xl border border-[#ff7a90] px-4 text-left text-lg font-bold text-[#ff7a90]">End game, back to setup</button>
             ))}

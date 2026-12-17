@@ -1,8 +1,9 @@
 // the host's setup screen: who's joined, how to win, and which rules start on the table
 
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { prettyCode } from '../../../lib/storage'
+import { GlidePill, HoldButton } from '../../../ui'
 import { buildRuleDeck } from '../engine'
 import type { GameConfig, Mode } from '../engine'
 import type { LobbyPlayer } from '../../../platform/types'
@@ -22,6 +23,8 @@ export default function Setup({ code, me, lobby, kick, onStart }: Props) {
   const [custom] = useCustomRules()
   const [mode, setMode] = useState<Mode>(defaults.mode)
   const [limit, setLimit] = useState(defaults.limit)
+  // the mode buttons row, the glide pill lives inside it
+  const modeRow = useRef<HTMLDivElement>(null)
   const [deal, setDeal] = useState(defaults.deal)
   const [picked, setPicked] = useState<string[]>([])
   const [first, setFirst] = useState<string | null>(null)
@@ -82,7 +85,8 @@ export default function Setup({ code, me, lobby, kick, onStart }: Props) {
                     <button type="button" onClick={() => setFirst(p.id)} className="rounded-full border-2 border-ink px-2.5 py-0.5 text-sm font-extrabold">Go first</button>
                   )}
                   {/* the host can't kick themselves */}
-                  {p.id !== me && <button type="button" onClick={() => kick(p.id)} aria-label={`Remove ${p.name}`} className="h-9 w-9 rounded-lg font-extrabold text-berry">✕</button>}
+                  {/* kicking someone needs a hold so a stray tap doesn't remove them */}
+                  {p.id !== me && <HoldButton label={`Hold to remove ${p.name}`} onConfirm={() => kick(p.id)} className="h-11 w-11 rounded-lg font-extrabold text-berry">✕</HoldButton>}
                 </li>
               ))}
             </ul>
@@ -94,9 +98,11 @@ export default function Setup({ code, me, lobby, kick, onStart }: Props) {
             {/* how you win */}
             <div className="flex flex-col gap-3.5 rounded-2xl border-2 border-bark bg-[rgba(246,234,211,0.08)] p-5">
               <h2 className="m-0 font-serif text-2xl font-extrabold text-gold">How do you win?</h2>
-              <div role="radiogroup" aria-label="Game mode" className="grid grid-cols-2 gap-2">
+              {/* the two modes share one sliding pill that glides to the picked one */}
+              <div ref={modeRow} role="radiogroup" aria-label="Game mode" className="glide-host relative grid grid-cols-2 gap-2">
+                <GlidePill hostRef={modeRow} activeKey={mode} selector='[aria-checked="true"]' className="bg-cream" />
                 {(['elimination', 'fewest'] as const).map((m) => (
-                  <button key={m} type="button" role="radio" aria-checked={mode === m} onClick={() => setMode(m)} className={`rounded-xl p-3.5 text-left ${mode === m ? 'border-[3px] border-amber bg-cream text-ink' : 'border-2 border-bark text-[#f8ecd6]'}`}>
+                  <button key={m} type="button" role="radio" aria-checked={mode === m} onClick={() => setMode(m)} className={`rounded-xl p-3.5 text-left ${mode === m ? 'border-[3px] border-amber text-ink' : 'border-2 border-bark text-[#f8ecd6]'}`}>
                     <div className="font-serif text-lg font-extrabold">{m === 'elimination' ? 'Elimination' : 'Fewest penalties'}</div>
                     <div className={`text-sm font-semibold ${mode === m ? '' : 'text-straw'}`}>{m === 'elimination' ? 'Last 2 standing win' : 'One pass of the deck'}</div>
                   </button>

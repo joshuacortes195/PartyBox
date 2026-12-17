@@ -22,7 +22,8 @@ export default function NameForm({ code, onName }: { code: string; onName: (name
         <h1 className="m-0 font-display text-5xl font-extrabold">What's your name?</h1>
         <label htmlFor="pname" className="sr-only">Your name</label>
         <input id="pname" autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={16} autoComplete="nickname" className="rounded-2xl border-2 border-night-edge bg-night-2 p-4 font-display text-3xl font-extrabold text-chalk" />
-        <button type="submit" disabled={!draft.trim()} className="rounded-2xl bg-sun p-4 text-xl font-bold text-[#1a1300]">Take a seat</button>
+        {/* the main button on the name screen, pulls toward the mouse on desktop */}
+        <button type="submit" data-magnetic disabled={!draft.trim()} className="rounded-2xl bg-sun p-4 text-xl font-bold text-[#1a1300]">Take a seat</button>
       </form>
     </div>
   )

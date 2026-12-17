@@ -1,8 +1,9 @@
 // the host's setup screen: room code, who's joined, teams or co-op, team split and the goal
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { prettyCode } from '../../../lib/storage'
+import { GlidePill, HoldButton } from '../../../ui'
 import type { SetupProps } from '../../../platform/types'
 import { COOP_DECK, GOAL_DEFAULT, GOAL_MAX, GOAL_MIN, MAX_PLAYERS, MIN_PER_TEAM, MIN_TEAM_PLAYERS, teamName } from '../engine'
 import type { GameConfig, Mode, Team } from '../engine'
@@ -11,6 +12,8 @@ import '../theme.css'
 
 export default function Setup({ code, me, lobby, kick, onStart }: SetupProps<GameConfig>) {
   const [mode, setMode] = useState<Mode>('teams')
+  // the row of mode buttons, the glide pill lives inside it
+  const modeRow = useRef<HTMLDivElement>(null)
   const [picked, setPicked] = useState<Record<string, Team>>({})
   const [goal, setGoal] = useState(GOAL_DEFAULT)
   const n = lobby.length
@@ -49,9 +52,11 @@ export default function Setup({ code, me, lobby, kick, onStart }: SetupProps<Gam
         {/* teams or co-op */}
         <section className={PANEL}>
           <h2 className="fq-display m-0 text-[28px] leading-none">How to play</h2>
-          <div className="grid grid-cols-2 gap-2">
+          {/* the two options share one sliding pill that glides to the picked one */}
+          <div ref={modeRow} className="glide-host relative grid grid-cols-2 gap-2">
+            <GlidePill hostRef={modeRow} activeKey={mode} className="bg-[#ffb547]" />
             {([['teams', 'Two teams', '4 or more players'], ['coop', 'All together', '2 or more players']] as const).map(([m, label, sub]) => (
-              <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)} className={`flex min-h-[64px] flex-col items-start justify-center rounded-[10px] border-2 px-3 text-left ${mode === m ? 'border-[#ffb547] bg-[#ffb547] text-[#24160e]' : 'border-[#6b4a2f] bg-[#2c1b10] text-[#f5e6cf]'}`}>
+              <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)} className={`flex min-h-[64px] flex-col items-start justify-center rounded-[10px] border-2 border-[#6b4a2f] bg-transparent px-3 text-left ${mode === m ? 'border-[#ffb547] text-[#24160e]' : 'text-[#f5e6cf]'}`}>
                 <span className="text-[17px] font-extrabold">{label}</span>
                 <span className="text-[13px] font-semibold">{sub}</span>
               </button>
@@ -85,7 +90,8 @@ export default function Setup({ code, me, lobby, kick, onStart }: SetupProps<Gam
                     </button>
                   )}
                   {/* the host can't kick themselves */}
-                  {p.id !== me && <button type="button" onClick={() => kick(p.id)} aria-label={`Remove ${p.name}`} className="h-11 w-11 shrink-0 rounded-md text-xl font-extrabold text-[#ff7a6b]">✕</button>}
+                  {/* kicking someone needs a hold so a stray tap doesn't remove them */}
+                  {p.id !== me && <HoldButton label={`Hold to remove ${p.name}`} onConfirm={() => kick(p.id)} className="h-11 w-11 shrink-0 rounded-md text-xl font-extrabold text-[#ff7a6b]">✕</HoldButton>}
                 </li>
               )
             })}

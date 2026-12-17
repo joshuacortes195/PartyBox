@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { newId } from '../../../lib/storage'
 import { useCustomRules } from '../settings'
+import { HoldButton } from '../../../ui'
 
 export default function CustomRules() {
   const [rules, setRules] = useCustomRules()
@@ -68,7 +69,8 @@ export default function CustomRules() {
               <span className={`absolute top-1 h-6 w-6 rounded-full bg-paper transition-all ${r.on ? 'right-1' : 'left-1'}`} />
             </button>
             <button type="button" onClick={() => edit(r.id)} className="min-h-11 rounded-lg px-3 font-extrabold underline">Edit</button>
-            <button type="button" onClick={() => setRules((rs) => rs.filter((x) => x.id !== r.id))} aria-label={`Delete ${r.title}`} className="min-h-11 rounded-lg px-3 font-extrabold text-berry">Delete</button>
+            {/* deleting a rule needs a hold */}
+            <HoldButton label={`Hold to delete ${r.title}`} onConfirm={() => setRules((rs) => rs.filter((x) => x.id !== r.id))} className="min-h-11 rounded-lg px-3 font-extrabold text-berry">Delete</HoldButton>
           </li>
         ))}
       </ul>

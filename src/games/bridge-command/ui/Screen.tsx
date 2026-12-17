@@ -5,7 +5,9 @@ import { Link } from 'react-router'
 import { prettyCode } from '../../../lib/storage'
 import { useWakeLock } from '../../../lib/screen'
 import RulesDrawer from '../../../platform/RulesDrawer'
+import { useSheetMotion } from '../../../platform/sheetMotion'
 import { shieldTaps } from '../../../platform/tapShield'
+import { FocusStage, HoldButton } from '../../../ui'
 import type { HostTools, ScreenProps } from '../../../platform/types'
 import { CREW_TO_WIN, MUTINY_TO_WIN, ineligibleReason, living, nameOf, playerById, powerTrack, vetoUnlocked } from '../engine'
 import type { Action, BcEvent, Card, GameState, Player, Role } from '../engine'
@@ -104,17 +106,25 @@ const Dock = ({ children }: { children: React.ReactNode }) => (
 )
 
 // a bottom sheet for menus and news
-const Sheet = ({ title, children, onClose }: { title: string; children: React.ReactNode; onClose: () => void }) => (
-  <div className="fixed inset-0 z-30 flex items-end justify-center bg-[rgba(3,5,16,0.75)]" onClick={onClose}>
-    <div role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()} className="bc-in flex max-h-[90dvh] w-full max-w-md flex-col gap-3 overflow-y-auto rounded-t-2xl border-t-2 border-[#7fe3ff] bg-[#0e1430] px-4 pb-7 pt-4 font-['Chakra_Petch',sans-serif] text-[#e6ecff]">
-      <div className="flex items-start justify-between gap-3">
-        <h2 className="m-0 text-2xl font-bold">{title}</h2>
-        <button type="button" onClick={onClose} className={SECONDARY}>Close</button>
+const Sheet = ({ title, children, onClose }: { title: string; children: React.ReactNode; onClose: () => void }) => {
+  // the sheet's box and the pop out from the button that opened it
+  const { attach, panel } = useSheetMotion()
+  return (
+    <>
+      {/* dims the game behind the sheet, the sheet stays sharp */}
+      <FocusStage target={panel} active />
+      <div className="fixed inset-0 z-30 flex items-end justify-center bg-[rgba(3,5,16,0.75)]" onClick={onClose}>
+        <div ref={attach} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()} className="pop-in flex max-h-[90dvh] w-full max-w-md flex-col gap-3 overflow-y-auto rounded-t-2xl border-t-2 border-[#7fe3ff] bg-[#0e1430] px-4 pb-7 pt-4 font-['Chakra_Petch',sans-serif] text-[#e6ecff]">
+          <div className="flex items-start justify-between gap-3">
+            <h2 className="m-0 text-2xl font-bold">{title}</h2>
+            <button type="button" onClick={onClose} className={SECONDARY}>Close</button>
+          </div>
+          {children}
+        </div>
       </div>
-      {children}
-    </div>
-  </div>
-)
+    </>
+  )
+}
 
 export default function Screen({ me, code, snap, act, host }: ScreenProps<GameState, Action>) {
   const game = snap?.game ?? null
@@ -198,7 +208,8 @@ function Bridge({ game, me, code, act, host }: { game: GameState; me: Player; co
               {/* confirm stays in sight at the bottom of the sheet with 10 players */}
               <div className="sticky -bottom-7 flex flex-col gap-2 bg-[#0e1430] pb-7 pt-2">
                 {removing && (
-                  <button type="button" onClick={() => { host.remove(removing); closeMenu() }} className={DANGER}>Yes, remove {nameOf(game, removing)}</button>
+                  /* removing someone needs a hold */
+                  <HoldButton label={`Hold to remove ${nameOf(game, removing)}`} onConfirm={() => { host.remove(removing); closeMenu() }} wrapClassName="flex w-full" className={`${DANGER} w-full`}>Yes, remove {nameOf(game, removing)}</HoldButton>
                 )}
                 <button type="button" onClick={() => { setRemoveOpen(false); setRemoving(null) }} className={SECONDARY}>Cancel</button>
               </div>
@@ -207,12 +218,12 @@ function Bridge({ game, me, code, act, host }: { game: GameState; me: Player; co
             <button type="button" onClick={() => setRemoveOpen(true)} className={SECONDARY}>Remove a player who left</button>
           ))}
           {ending === 'again' ? (
-            <button type="button" onClick={() => { host.playAgain(); setMenu(false); setEnding(null) }} className={PRIMARY}>Yes, deal new roles</button>
+            <HoldButton label="Hold to deal new roles" onConfirm={() => { host.playAgain(); setMenu(false); setEnding(null) }} wrapClassName="flex w-full" className={`${PRIMARY} w-full`}>Yes, deal new roles</HoldButton>
           ) : (
             <button type="button" onClick={() => { shieldTaps(); setEnding('again') }} className={SECONDARY}>Play again</button>
           )}
           {ending === 'setup' ? (
-            <button type="button" onClick={host.toSetup} className={DANGER}>Yes, end this game</button>
+            <HoldButton label="Hold to end this game" onConfirm={host.toSetup} wrapClassName="flex w-full" className={`${DANGER} w-full`}>Yes, end this game</HoldButton>
           ) : (
             <button type="button" onClick={() => { shieldTaps(); setEnding('setup') }} className={SECONDARY}>End game and go back to setup</button>
           )}

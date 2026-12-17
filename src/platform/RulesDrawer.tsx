@@ -1,6 +1,7 @@
 // a rules panel that slides over any game screen, the game stays mounted underneath so nothing is lost
 
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
+import { FocusStage } from '../ui'
 
 interface Props {
   open: boolean
@@ -21,10 +22,15 @@ export default function RulesDrawer({ open, onClose, title, children, className 
     return () => window.removeEventListener('keydown', onKey)
   }, [open, onClose])
 
+  // the drawer's panel, so the focus stage can keep it sharp
+  const [panel, setPanel] = useState<HTMLElement | null>(null)
+
   if (!open) return null
   return (
     <div className="fixed inset-0 z-40 flex justify-end bg-black/60" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()} className={`anim-slide-in flex h-full w-full max-w-lg flex-col overflow-y-auto ${className}`}>
+      {/* dims and blurs the game behind the rules, the panel stays sharp */}
+      <FocusStage target={panel} active={open} zIndex={39} />
+      <div ref={setPanel} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()} className={`anim-slide-in flex h-full w-full max-w-lg flex-col overflow-y-auto ${className}`}>
         {/* header with a close button that stays put while the rules scroll */}
         <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-current/15 bg-inherit px-5 py-4">
           <h2 className="m-0 text-2xl font-extrabold">{title}</h2>

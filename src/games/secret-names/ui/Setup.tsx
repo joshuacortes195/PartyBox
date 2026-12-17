@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { prettyCode } from '../../../lib/storage'
+import { HoldButton } from '../../../ui'
 import type { LobbyPlayer, SetupProps } from '../../../platform/types'
 import { MAX_PLAYERS, MIN_PLAYERS, other, shuffle } from '../engine'
 import type { GameConfig, Player, Squad } from '../engine'
@@ -101,7 +102,8 @@ export default function Setup({ code, me, lobby, kick, onStart }: SetupProps<Omi
                       <span className="shrink-0 text-sm font-medium text-[#c9c4ad]">To {q === 'orange' ? 'Teal' : 'Orange'}</span>
                     </button>
                     {/* the host can't kick themselves, an empty spot keeps their row lined up with the others */}
-                    {p.id !== me ? <button type="button" onClick={() => kick(p.id)} aria-label={`Remove ${p.name}`} className="h-11 w-11 shrink-0 rounded-md text-xl font-bold text-[#ff9a52]">✕</button> : <span aria-hidden="true" className="h-11 w-11 shrink-0" />}
+                    {/* kicking someone needs a hold so a stray tap doesn't remove them */}
+                    {p.id !== me ? <HoldButton label={`Hold to remove ${p.name}`} onConfirm={() => kick(p.id)} className="h-11 w-11 shrink-0 rounded-md text-xl font-bold text-[#ff9a52]">✕</HoldButton> : <span aria-hidden="true" className="h-11 w-11 shrink-0" />}
                   </li>
                 ))}
               </ul>

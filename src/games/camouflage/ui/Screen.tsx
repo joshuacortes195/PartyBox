@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { prettyCode } from '../../../lib/storage'
 import { useWakeLock } from '../../../lib/screen'
+import { HoldButton } from '../../../ui'
 import RulesDrawer from '../../../platform/RulesDrawer'
 import { shieldTaps } from '../../../platform/tapShield'
 import type { HostTools, ScreenProps } from '../../../platform/types'
@@ -105,7 +106,7 @@ function Table({ game, me, code, act, host }: { game: GameState; me: string; cod
                 ask={inPlay(game).length - 1 < MIN_PLAYERS
                   ? `Remove ${nameOf(game, removing)}? That leaves fewer than ${MIN_PLAYERS} players, so the game ends.`
                   : `Remove ${nameOf(game, removing)}? Their score stays on the board. If they were the Hider, this round is called off.`}
-                yes={`Yes, remove ${nameOf(game, removing)}`}
+                yes={`Yes, remove ${nameOf(game, removing)}`} hold
                 onYes={() => { host.remove(removing); closeMenu() }} onNo={() => setRemoving(null)} />
             ) : (
               <div className="cm-chip flex flex-col gap-2 bg-white p-3">
@@ -120,12 +121,12 @@ function Table({ game, me, code, act, host }: { game: GameState; me: string; cod
             <button type="button" onClick={() => setEnding('remove')} className={LIGHT}>Remove a player who left</button>
           ))}
           {ending === 'again' ? (
-            <Confirm ask="Start a new game? Scores go back to 0." yes="Yes, start a new game" onYes={() => { host.playAgain(); closeMenu() }} onNo={() => setEnding(null)} />
+            <Confirm ask="Start a new game? Scores go back to 0." yes="Yes, start a new game" hold onYes={() => { host.playAgain(); closeMenu() }} onNo={() => setEnding(null)} />
           ) : (
             <button type="button" onClick={() => setEnding('again')} className={LIGHT}>Play again</button>
           )}
           {ending === 'setup' ? (
-            <Confirm ask="End this game and go back to setup?" yes="Yes, end this game" onYes={host.toSetup} onNo={() => setEnding(null)} />
+            <Confirm ask="End this game and go back to setup?" yes="Yes, end this game" hold onYes={host.toSetup} onNo={() => setEnding(null)} />
           ) : (
             <button type="button" onClick={() => setEnding('setup')} className={LIGHT}>End game, back to setup</button>
           )}
@@ -169,13 +170,18 @@ function Table({ game, me, code, act, host }: { game: GameState; me: string; cod
 }
 
 // asks once more before a host tool, the question sits where the tapped button was so a double tap can't say yes
-function Confirm({ ask, yes, onYes, onNo }: { ask: string; yes: string; onYes: () => void; onNo: () => void }) {
+function Confirm({ ask, yes, onYes, onNo, hold = false }: { ask: string; yes: string; onYes: () => void; onNo: () => void; hold?: boolean }) {
   // ignore taps for a moment as it opens, so the second tap of a double tap lands on nothing
   useEffect(() => shieldTaps(), [])
   return (
     <div className="cm-chip flex flex-col gap-2 bg-white p-3">
       <p className="m-0 min-h-[52px] text-base font-extrabold">{ask}</p>
-      <button type="button" onClick={onYes} className={GO}>{yes}</button>
+      {/* ending, removing and restarting need a hold, the rest is one tap */}
+      {hold ? (
+        <HoldButton label={`Hold to ${yes}`} onConfirm={onYes} wrapClassName="flex w-full" className={`${GO} w-full`}>{yes}</HoldButton>
+      ) : (
+        <button type="button" onClick={onYes} className={GO}>{yes}</button>
+      )}
       <button type="button" onClick={onNo} className={LIGHT}>Cancel</button>
     </div>
   )

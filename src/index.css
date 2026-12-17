@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* the interaction kit: press pulse, glide pill, mask reveals, staged focus */
+@import "./ui/motion.css";
 
 /* colors and fonts for both looks: night table (partybox shell) and cabin (master master) */
 @theme {
@@ -34,6 +36,16 @@
   --color-amber: #e0a43a;
   --color-ink: #3a2618;
   --color-ink-soft: #6b5444;
+}
+
+/* the interaction kit reads these three, pointed at the night table colors */
+:root {
+  /* yellow for the slider fill, the line highlight and the focus marks */
+  --ui-accent: var(--color-sun);
+  /* chalk for text the kit draws */
+  --ui-ink: var(--color-chalk);
+  /* pink for the hold to confirm fill */
+  --ui-danger: var(--color-pink);
 }
 
 html, body, #root { min-height: 100%; }

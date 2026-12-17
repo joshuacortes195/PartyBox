@@ -14,7 +14,8 @@ export function JoinForm({ autoFocus = false }: { autoFocus?: boolean }) {
     <form onSubmit={(e) => { e.preventDefault(); if (digits.length === 6) nav(`/play/${digits}`) }} className="flex flex-col gap-4 rounded-3xl border border-night-line bg-night-2 p-7">
       <label htmlFor="room-code" className="text-lg font-bold">Got a room code?</label>
       <input id="room-code" autoFocus={autoFocus} inputMode="numeric" autoComplete="off" placeholder="482913" value={digits} onChange={(e) => setCode(e.target.value)} className="w-full rounded-2xl border-2 border-night-edge bg-night p-4 text-center font-display text-[44px] font-extrabold tracking-[0.18em] text-sun placeholder:text-night-edge" />
-      <button type="submit" disabled={digits.length !== 6} className="rounded-2xl bg-sun p-[18px] text-lg font-bold text-[#1a1300]">Join game</button>
+      {/* the main join button, pulls a little toward the mouse on desktop */}
+      <button type="submit" data-magnetic disabled={digits.length !== 6} className="rounded-2xl bg-sun p-[18px] text-lg font-bold text-[#1a1300]">Join game</button>
     </form>
   )
 }
@@ -33,7 +34,8 @@ export default function Home() {
       <div className="mx-auto flex max-w-[1200px] flex-col gap-14 px-6 pb-16 pt-8 sm:px-10">
         <header className="flex flex-wrap items-center justify-between gap-4">
           <Logo />
-          <Link to="/account" className="rounded-full border border-night-edge px-5 py-3 font-medium text-chalk no-underline">Account</Link>
+          {/* account link, looks like a button so it gets the press pulse */}
+          <Link to="/account" data-press className="rounded-full border border-night-edge px-5 py-3 font-medium text-chalk no-underline">Account</Link>
         </header>
 
         {/* headline and join box */}
@@ -50,7 +52,8 @@ export default function Home() {
           <h2 className="m-0 font-display text-[32px] font-extrabold">Host a game</h2>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(320px,1fr))] gap-5">
             {GAMES.map((g) => (
-              <article key={g.id} className="group flex flex-col overflow-hidden rounded-3xl bg-night-3">
+              // each card fades in with a mask reveal when the list first shows
+              <article key={g.id} className="reveal-mask group flex flex-col overflow-hidden rounded-3xl bg-night-3">
                 {/* each game's own picture */}
                 <GameThumb id={g.id} />
                 <div className="flex flex-col gap-3 p-6">
@@ -58,10 +61,12 @@ export default function Home() {
                   <p className="m-0 leading-normal text-fog">{g.tagline}</p>
                   <p className="m-0 text-sm font-medium text-[#d8d4e8]">{g.players} · about {g.minutes} min</p>
                   <div className="mt-2 flex gap-3">
-                    <Link to={`/games/${g.id}/host`} className="flex-1 rounded-[14px] bg-chalk p-3.5 text-center font-bold text-night no-underline">Host game</Link>
-                    <Link to={`/games/${g.id}/rules`} className="flex-1 rounded-[14px] border border-night-edge p-3.5 text-center font-bold text-chalk no-underline">Rules</Link>
+                    {/* host and rules links look like buttons so they get the press pulse */}
+                    <Link to={`/games/${g.id}/host`} data-press className="flex-1 rounded-[14px] bg-chalk p-3.5 text-center font-bold text-night no-underline">Host game</Link>
+                    <Link to={`/games/${g.id}/rules`} data-press className="flex-1 rounded-[14px] border border-night-edge p-3.5 text-center font-bold text-chalk no-underline">Rules</Link>
                   </div>
-                  {g.settings && <Link to={`/games/${g.id}/settings`} className="self-start text-sm font-medium text-fog underline underline-offset-4">Custom rules and settings</Link>}
+                  {/* settings link, tall enough to tap on a phone */}
+                  {g.settings && <Link to={`/games/${g.id}/settings`} className="inline-flex min-h-11 items-center self-start text-sm font-medium text-fog underline underline-offset-4">Custom rules and settings</Link>}
                 </div>
               </article>
             ))}

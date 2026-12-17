@@ -4,6 +4,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { GOAL_POINTS, nameOf, topicOf } from '../engine'
 import type { GameState } from '../engine'
+import { FocusStage } from '../../../ui'
+import { useSheetMotion } from '../../../platform/sheetMotion'
 import { GAME_NAME, PILL, tilt } from './look'
 import '../theme.css'
 
@@ -259,15 +261,23 @@ export function LeftNotice({ game }: { game: GameState }) {
   )
 }
 
-// a bottom sheet for the menu
-export const Sheet = ({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) => (
-  <div className="fixed inset-0 z-30 flex items-end justify-center bg-[rgba(18,48,31,0.6)]" onClick={onClose}>
-    <div role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()} className="cm-root flex max-h-[90dvh] w-full max-w-md flex-col gap-3 overflow-y-auto rounded-t-[28px] border-x-4 border-t-4 border-[#12301f] px-4 pb-7 pt-4">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="cm-display m-0 text-[26px] font-normal">{title}</h2>
-        <button type="button" onClick={onClose} className={PILL}>Close</button>
+// a bottom sheet for the menu, it grows out of the menu button and dims the game behind it
+export const Sheet = ({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) => {
+  // the sheet's box and the pop out from the button that opened it
+  const { attach, panel } = useSheetMotion()
+  return (
+    <>
+      {/* dims the game behind the sheet, the sheet stays sharp */}
+      <FocusStage target={panel} active />
+      <div className="fixed inset-0 z-30 flex items-end justify-center bg-[rgba(18,48,31,0.6)]" onClick={onClose}>
+        <div ref={attach} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()} className="pop-in cm-root flex max-h-[90dvh] w-full max-w-md flex-col gap-3 overflow-y-auto rounded-t-[28px] border-x-4 border-t-4 border-[#12301f] px-4 pb-7 pt-4">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="cm-display m-0 text-[26px] font-normal">{title}</h2>
+            <button type="button" onClick={onClose} className={PILL}>Close</button>
+          </div>
+          {children}
+        </div>
       </div>
-      {children}
-    </div>
-  </div>
-)
+    </>
+  )
+}

@@ -2,6 +2,7 @@
 
 import { Link } from 'react-router'
 import { prettyCode } from '../../../lib/storage'
+import { HoldButton } from '../../../ui'
 import type { SetupProps } from '../../../platform/types'
 import { START } from '../engine'
 import type { GameConfig } from '../engine'
@@ -43,7 +44,8 @@ export default function Setup({ code, me, lobby, kick, onStart }: SetupProps<Gam
             <li key={p.id} className="anim-rise flex min-h-12 items-center gap-3 rounded-xl bg-[#0e1430] px-4">
               <span className="h-3 w-3 rounded-full bg-[#9db8ff]" aria-hidden="true" />
               <span className="flex-1 text-lg font-bold">{p.name}{p.id === me ? ' (you)' : ''}</span>
-              {p.id !== me && <button type="button" onClick={() => kick(p.id)} aria-label={`Remove ${p.name}`} className="h-11 w-11 rounded-full border border-[#3b4a7a] text-lg font-bold text-[#ff7a90]">✕</button>}
+              {/* kicking someone needs a hold so a stray tap doesn't remove them */}
+              {p.id !== me && <HoldButton label={`Hold to remove ${p.name}`} onConfirm={() => kick(p.id)} className="h-11 w-11 rounded-full border border-[#3b4a7a] text-lg font-bold text-[#ff7a90]">✕</HoldButton>}
             </li>
           ))}
         </ul>

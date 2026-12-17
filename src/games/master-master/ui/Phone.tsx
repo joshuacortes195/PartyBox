@@ -8,6 +8,8 @@ import { choiceFor, currentPlayer, playerById, ruleText } from '../engine'
 import type { Action, GameState, Player } from '../engine'
 import type { HostTools, View } from '../../../platform/types'
 import { useCustomRules } from '../settings'
+import { useSheetMotion } from '../../../platform/sheetMotion'
+import { FocusStage, HoldButton, IconSwap } from '../../../ui'
 import RuleArt from './RuleArt'
 import RulesContent from './RulesContent'
 import { useSoundOn, useSoundOnChange } from '../../../lib/sound'
@@ -40,19 +42,28 @@ const Frame = ({ children, fill }: { children: React.ReactNode; fill?: boolean }
 )
 
 // a bottom sheet for anything the player has to confirm or pick
-const Sheet = ({ title, children, onClose }: { title: string; children: React.ReactNode; onClose?: () => void }) => (
-  <div className="fixed inset-0 z-30 flex items-end justify-center bg-[rgba(20,12,8,0.6)]" onClick={onClose}>
-    <div role="dialog" aria-modal="true" aria-label={title} className="anim-rise flex max-h-[92dvh] w-full max-w-md flex-col gap-3.5 overflow-y-auto rounded-t-[26px] border-t-8 border-paper bg-cream px-5 pb-7 pt-5 text-ink" onClick={(e) => e.stopPropagation()}>
-      <span className="h-1.5 w-12 self-center rounded-full bg-tan" aria-hidden="true" />
-      <div className="flex items-start justify-between gap-3">
-        <h2 className="m-0 font-serif text-3xl font-extrabold leading-tight">{title}</h2>
-        {/* close at the top too, long sheets like the rules scroll a long way */}
-        {onClose && <button type="button" onClick={onClose} className="shrink-0 rounded-full border-2 border-ink px-3 py-1.5 text-sm font-extrabold">Close</button>}
+// the sheet grows out of the button that opened it, dims the game behind it and hands focus back on close
+const Sheet = ({ title, children, onClose }: { title: string; children: React.ReactNode; onClose?: () => void }) => {
+  // the sheet's box and the pop out from the button that opened it
+  const { attach, panel } = useSheetMotion()
+  return (
+    <>
+      {/* dims the game behind the sheet, the sheet stays sharp */}
+      <FocusStage target={panel} active />
+      <div className="fixed inset-0 z-30 flex items-end justify-center bg-[rgba(20,12,8,0.6)]" onClick={onClose}>
+        <div ref={attach} role="dialog" aria-modal="true" aria-label={title} className="pop-in flex max-h-[92dvh] w-full max-w-md flex-col gap-3.5 overflow-y-auto rounded-t-[26px] border-t-8 border-paper bg-cream px-5 pb-7 pt-5 text-ink" onClick={(e) => e.stopPropagation()}>
+          <span className="h-1.5 w-12 self-center rounded-full bg-tan" aria-hidden="true" />
+          <div className="flex items-start justify-between gap-3">
+            <h2 className="m-0 font-serif text-3xl font-extrabold leading-tight">{title}</h2>
+            {/* close at the top too, long sheets like the rules scroll a long way */}
+            {onClose && <button type="button" onClick={onClose} className="min-h-11 shrink-0 rounded-full border-2 border-ink px-4 text-sm font-extrabold">Close</button>}
+          </div>
+          {children}
+        </div>
       </div>
-      {children}
-    </div>
-  </div>
-)
+    </>
+  )
+}
 
 // a list of other players to tap on
 function PlayerPicker({ players, selected, onPick, limit }: { players: Player[]; selected?: string; onPick: (id: string) => void; limit?: number }) {
@@ -193,7 +204,8 @@ function Hud({ game, me, code, act, host }: { game: GameState; me: Player; code:
         <div className="text-xs font-extrabold tracking-[0.14em] text-berry">ROOM CODE</div>
         <div className="font-serif text-4xl font-extrabold tracking-[0.06em]">{prettyCode(code)}</div>
       </div>
-      <button type="button" onClick={() => setSoundOn(!soundOn)} aria-pressed={soundOn} className="min-h-[52px] rounded-xl bg-[#efe1c4] px-4 text-left text-lg font-extrabold">{soundOn ? 'Sound: on' : 'Sound: off'}</button>
+      {/* the sound toggle, the label cross fades when it flips */}
+      <button type="button" onClick={() => setSoundOn(!soundOn)} aria-pressed={soundOn} className="min-h-[52px] rounded-xl bg-[#efe1c4] px-4 text-left text-lg font-extrabold"><IconSwap swapKey={soundOn ? 'on' : 'off'}>{soundOn ? 'Sound: on' : 'Sound: off'}</IconSwap></button>
       {host && (
         <>
           <button type="button" disabled={!host.canUndo} onClick={() => { host.undo(); setSheet(null) }} className="min-h-[52px] rounded-xl bg-[#efe1c4] px-4 text-left text-lg font-extrabold">Undo last move</button>
@@ -201,12 +213,13 @@ function Hud({ game, me, code, act, host }: { game: GameState; me: Player; code:
           {/* remove someone whose phone died or who left */}
           <span className="pt-1 text-xs font-extrabold tracking-[0.14em] text-ink-soft">REMOVE A PLAYER</span>
           {others.map((p) => (removing === p.id ? (
-            <button key={p.id} type="button" onClick={() => { host.remove(p.id); setRemoving(null) }} className="min-h-12 rounded-xl bg-berry px-4 text-left font-extrabold text-paper">Yes, remove {p.name}</button>
+            /* removing someone needs a hold */
+            <HoldButton key={p.id} label={`Hold to remove ${p.name}`} onConfirm={() => { host.remove(p.id); setRemoving(null) }} wrapClassName="flex w-full" className="min-h-12 w-full rounded-xl bg-berry px-4 text-left font-extrabold text-paper">Yes, remove {p.name}</HoldButton>
           ) : (
             <button key={p.id} type="button" onClick={() => { shieldTaps(); setRemoving(p.id) }} className="min-h-12 rounded-xl border-2 border-tan px-4 text-left font-extrabold">{p.name}</button>
           )))}
           {ending ? (
-            <button type="button" onClick={host.toSetup} className="min-h-[52px] rounded-xl bg-berry px-4 text-lg font-extrabold text-paper">Yes, end this game</button>
+            <HoldButton label="Hold to end this game" onConfirm={host.toSetup} wrapClassName="flex w-full" className="min-h-[52px] w-full rounded-xl bg-berry px-4 text-lg font-extrabold text-paper">Yes, end this game</HoldButton>
           ) : (
             <button type="button" onClick={() => { shieldTaps(); setEnding(true) }} className="min-h-[52px] rounded-xl border-2 border-berry px-4 text-lg font-extrabold text-berry">End game</button>
           )}
