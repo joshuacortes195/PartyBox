@@ -12,7 +12,7 @@ export default function SettingsPage() {
       <div className="cabin-plaid" />
       <div className="mx-auto flex max-w-[1100px] flex-col gap-6 px-6 pb-14 pt-7">
         <header className="flex flex-col gap-1.5">
-          <Link to="/" className="font-extrabold text-straw no-underline">Back to PartyBox</Link>
+          <Link to="/" className="inline-flex min-h-11 items-center font-extrabold text-straw no-underline">Back to PartyBox</Link>
           <h1 className="m-0 font-serif text-4xl font-extrabold text-gold sm:text-5xl">Your Master Master settings</h1>
           <p className="m-0 text-straw">Saved on this device.</p>
         </header>

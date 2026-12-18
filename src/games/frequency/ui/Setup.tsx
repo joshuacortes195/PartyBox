@@ -39,7 +39,7 @@ export default function Setup({ code, me, lobby, kick, onStart }: SetupProps<Gam
       <main className="mx-auto flex w-full max-w-md flex-col gap-4 px-4 pb-10 pt-[18px]">
         {/* back link, rules link and the join code */}
         <header className="flex items-center justify-between gap-2">
-          <Link to="/" className="font-extrabold no-underline">Back to PartyBox</Link>
+          <Link to="/" className="inline-flex min-h-11 items-center font-extrabold no-underline">Back to PartyBox</Link>
           <Link to="/games/frequency/rules" className="font-extrabold no-underline">Rules</Link>
         </header>
         <h1 className="fq-display m-0 text-[48px] leading-none">{GAME_NAME}</h1>

@@ -21,7 +21,7 @@ export default function Setup({ code, me, lobby, kick, onStart }: SetupProps<Omi
       <main className="mx-auto flex w-full max-w-md flex-col gap-4 px-4 pb-10 pt-[18px]">
         {/* title and the join code */}
         <header className="flex items-center justify-between gap-2">
-          <Link to="/" className="font-bold no-underline">Back to PartyBox</Link>
+          <Link to="/" className="inline-flex min-h-11 items-center font-bold no-underline">Back to PartyBox</Link>
           <Link to="/games/bridge-command/rules" className="font-bold no-underline">Rules</Link>
         </header>
         <h1 className="m-0 text-[32px] font-bold leading-none text-[#7fe3ff]">{GAME_NAME}</h1>

@@ -11,7 +11,7 @@ export default function RulesPage() {
       <div className="mx-auto flex max-w-[760px] flex-col gap-5 px-4 pb-14 pt-6">
         {/* back link and jump links */}
         <header className="flex flex-wrap items-center justify-between gap-3">
-          <Link to="/" className="font-extrabold">Back to PartyBox</Link>
+          <Link to="/" className="inline-flex min-h-11 items-center font-extrabold">Back to PartyBox</Link>
           <nav className="flex flex-wrap gap-2">
             {[['round', 'A round'], ['vote', 'The vote'], ['score', 'Points']].map(([id, label]) => (
               <a key={id} href={`#${id}`} className="flex min-h-11 items-center rounded-full border-[3px] border-[#12301f] bg-white px-3.5 font-extrabold no-underline">{label}</a>

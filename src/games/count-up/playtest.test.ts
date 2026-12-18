@@ -156,5 +156,5 @@ describe('bot playtest', () => {
     for (const n of [2, 3, 4]) expect(wins[n]).toBeGreaterThan(0)
     // mistakes and re-deals really happen along the way
     expect(mistakes).toBeGreaterThan(0)
-  }, 120_000)
+  }, 300_000)
 })

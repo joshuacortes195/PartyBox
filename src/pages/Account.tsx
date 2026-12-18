@@ -17,7 +17,7 @@ interface SavedGame {
 const Shell = ({ children }: { children: React.ReactNode }) => (
   <div className="min-h-screen bg-[radial-gradient(1200px_600px_at_70%_30%,#1d1b2e_0%,#0d0d12_70%)]">
     <div className="mx-auto flex max-w-[760px] flex-col gap-8 px-6 pb-16 pt-8">
-      <Link to="/" className="font-medium text-fog no-underline">Back to PartyBox</Link>
+      <Link to="/" className="inline-flex min-h-11 items-center font-medium text-fog no-underline">Back to PartyBox</Link>
       {children}
     </div>
   </div>

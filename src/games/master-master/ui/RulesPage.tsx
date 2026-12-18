@@ -12,7 +12,7 @@ export default function RulesPage() {
       <div className="cabin-plaid" />
       <div className="mx-auto flex max-w-[900px] flex-col gap-5 px-6 pb-14 pt-7">
         <header className="flex flex-wrap items-center justify-between gap-3">
-          <Link to="/" className="font-extrabold text-gold no-underline">Back to PartyBox</Link>
+          <Link to="/" className="inline-flex min-h-11 items-center font-extrabold text-gold no-underline">Back to PartyBox</Link>
           <nav className="flex flex-wrap gap-2">
             {[['setup', 'Setup'], ['cards', 'Card types'], ['penalties', 'Rules and penalties'], ['win', 'Winning']].map(([id, label]) => (
               <a key={id} href={`#${id}`} className="rounded-full bg-[rgba(246,234,211,0.1)] px-3 py-2 font-extrabold text-[#f8ecd6] no-underline">{label}</a>

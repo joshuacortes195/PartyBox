@@ -26,3 +26,6 @@ dist-ssr
 # playwright output
 test-results
 playwright-report
+
+# supabase cli cache
+supabase/.temp

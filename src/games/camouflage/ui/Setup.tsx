@@ -28,7 +28,7 @@ export default function Setup({ code, me, lobby, kick, onStart }: SetupProps<Omi
     <Frame>
       {/* way home and the rules */}
       <header className="flex items-center justify-between gap-2">
-        <Link to="/" className="font-extrabold">Back to PartyBox</Link>
+        <Link to="/" className="inline-flex min-h-11 items-center font-extrabold">Back to PartyBox</Link>
         <Link to="/games/camouflage/rules" className="font-extrabold">Rules</Link>
       </header>
       <Title size={44} />

@@ -57,7 +57,7 @@ export default function Setup({ code, me, lobby, kick, onStart }: Props) {
         {/* title and the big join code */}
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <Link to="/" className="font-extrabold text-straw no-underline">Back to PartyBox</Link>
+            <Link to="/" className="inline-flex min-h-11 items-center font-extrabold text-straw no-underline">Back to PartyBox</Link>
             <h1 className="m-0 mt-1.5 font-serif text-5xl font-extrabold text-gold">Set the table</h1>
           </div>
           <div className="rounded-[14px] bg-cream px-6 py-3.5 text-center text-ink shadow-[0_5px_0_#c9b48e]">
